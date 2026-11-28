@@ -149,7 +149,8 @@ if ( ! class_exists( 'MUYU_Digital_Restriction_System' ) ) {
 
             $host = sanitize_text_field( wp_unslash( $_SERVER['HTTP_HOST'] ?? '' ) );
             $host = preg_replace( '/:\d+$/', '', $host );
-            $restricted = ( '' !== $host ) && ( 'muyunicos.com' !== str_replace( 'www.', '', $host ) );
+            $main_domain = function_exists( 'muyu_get_main_domain' ) ? muyu_get_main_domain() : 'muyunicos.com';
+            $restricted = ( '' !== $host ) && ( $main_domain !== str_replace( 'www.', '', $host ) );
             return $restricted;
         }
 

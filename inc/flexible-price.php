@@ -154,6 +154,20 @@ if ( ! function_exists( 'mu_flexible_price_save_order_meta' ) ) {
             $item->add_meta_data( '_custom_price', $values['custom_price'], true );
             // Valor formateado para visualización en email y pedido
             $item->add_meta_data( 'Precio Acordado', wc_price( $values['custom_price'] ), true );
+
+            // Moneda aplicada al monto libre: sin esto, en un subdominio extranjero
+            // el raw se confunde con ARS en los reportes. WCPBC expone la moneda de
+            // la zona en Frontend_Pricing; si no esta, se usa la moneda del pedido.
+            $currency = '';
+            if ( class_exists( 'WCPBC_Frontend_Pricing' ) && method_exists( 'WCPBC_Frontend_Pricing', 'get_currency' ) ) {
+                $currency = (string) WCPBC_Frontend_Pricing::get_currency();
+            }
+            if ( '' === $currency && function_exists( 'get_woocommerce_currency' ) ) {
+                $currency = (string) get_woocommerce_currency();
+            }
+            if ( '' !== $currency ) {
+                $item->add_meta_data( '_custom_price_currency', $currency, true );
+            }
         }
     }
     add_action( 'woocommerce_checkout_create_order_line_item', 'mu_flexible_price_save_order_meta', 10, 3 );

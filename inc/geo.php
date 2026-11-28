@@ -20,39 +20,77 @@ if ( ! defined( 'ABSPATH' ) ) exit;
 // FUNCIONES AUXILIARES MULTI-PAÍS (CORE)
 // ============================================
 
+if ( ! function_exists( 'muyu_normalize_host' ) ) {
+    /**
+     * Normaliza un host: quita puerto, prefijo www. (case-insensitive) y pasa a
+     * minusculas. Fuente unica para que la deteccion por dominio no diverja entre
+     * modulos (un `WWW.` o `Www.` debe resolver igual que `www.`).
+     *
+     * @param string|null $host Host a normalizar; si es null usa HTTP_HOST.
+     * @return string Host normalizado (sin puerto, sin www., en minusculas).
+     */
+    function muyu_normalize_host( $host = null ) {
+        if ( null === $host ) {
+            $host = $_SERVER['HTTP_HOST'] ?? '';
+        }
+        $host = preg_replace( '/:\d+$/', '', trim( (string) $host ) );
+        return strtolower( preg_replace( '/^www\./i', '', $host ) );
+    }
+}
+
 if ( ! function_exists( 'muyu_get_main_domain' ) ) {
     /**
-     * Obtiene el dominio principal (cacheado)
-     * Extrae de forma robusta el dominio base limpiando subdominios conocidos,
-     * previniendo fallos en entornos donde siteurl es dinámico (ej: Price Based on Country).
-     * 
-     * @return string Dominio principal (ej: 'muyunicos.com')
+     * Obtiene el dominio principal (cacheado por request).
+     *
+     * Los prefijos de subdominio se DERIVAN de `muyu_get_countries_data()` (fuente
+     * unica): agregar un pais ahi ya habilita su deteccion, sin mantener una lista
+     * duplicada a mano que se desincroniza y hace caer el pais al fallback 'AR'.
+     *
+     * @param string|null $host Host explicito (para pruebas); si es null usa el actual.
+     * @return string Dominio principal (ej: 'muyunicos.com').
      */
-    function muyu_get_main_domain() {
+    function muyu_get_main_domain( $host = null ) {
         static $main_domain = null;
-        
-        if ( $main_domain === null ) {
-            $host = preg_replace( '/:\d+$/', '', trim( $_SERVER['HTTP_HOST'] ?? '' ) );
-            $host = str_replace( 'www.', '', $host );
-            
-            // Subdominios de países conocidos
-            $known_subs = ['mexico.', 'co.', 'es.', 'cl.', 'pe.', 'br.', 'ec.', 'us.', 'cr.'];
-            
-            foreach ( $known_subs as $sub ) {
-                if ( strpos( $host, $sub ) === 0 ) {
-                    $main_domain = substr( $host, strlen( $sub ) );
-                    return $main_domain;
+        $use_static = ( null === $host );
+
+        if ( $use_static && null !== $main_domain ) {
+            return $main_domain;
+        }
+
+        $host = muyu_normalize_host( $host );
+
+        // Prefijos de subdominio derivados de la configuracion de paises.
+        $known_subs = [];
+        if ( function_exists( 'muyu_get_countries_data' ) ) {
+            foreach ( muyu_get_countries_data() as $data ) {
+                if ( empty( $data['host'] ) ) {
+                    continue;
+                }
+                $label = explode( '.', $data['host'] )[0];
+                if ( '' !== $label && 'muyunicos' !== $label ) {
+                    $known_subs[ $label . '.' ] = true;
                 }
             }
-            
-            // Si no tiene prefijo conocido, el host actual es el dominio principal
-            $main_domain = $host;
-            if ( empty( $main_domain ) ) {
-                $main_domain = 'muyunicos.com'; // fallback extremo
+        }
+        $known_subs = array_keys( $known_subs );
+
+        $result = $host;
+        foreach ( $known_subs as $sub ) {
+            if ( '' !== $sub && strpos( $host, $sub ) === 0 ) {
+                $result = substr( $host, strlen( $sub ) );
+                break;
             }
         }
-        
-        return $main_domain;
+
+        if ( '' === $result ) {
+            $result = 'muyunicos.com'; // fallback extremo
+        }
+
+        if ( $use_static ) {
+            $main_domain = $result;
+        }
+
+        return $result;
     }
 }
 
@@ -142,6 +180,45 @@ if ( ! function_exists( 'muyu_get_countries_data' ) ) {
     }
 }
 
+if ( ! function_exists( 'muyu_country_from_host' ) ) {
+    /**
+     * Resuelve el pais a partir de un host explicito (funcion pura, sin statics de
+     * host: permite probar todos los subdominios en un mismo proceso).
+     *
+     * @param string $host Host a resolver.
+     * @return string Codigo de pais (AR por defecto).
+     */
+    function muyu_country_from_host( $host ) {
+        $host        = muyu_normalize_host( $host );
+        $main_domain = muyu_get_main_domain( $host );
+
+        // Si es el dominio principal (o vacio), es AR.
+        if ( '' === $host || $host === $main_domain ) {
+            return 'AR';
+        }
+
+        $subdomain = strtolower( str_replace( '.' . $main_domain, '', $host ) );
+
+        // Mapa subdominio->pais derivado de countries_data (independiente del host:
+        // se cachea una sola vez por request).
+        static $subdomain_map = null;
+        if ( $subdomain_map === null ) {
+            $subdomain_map = [];
+            foreach ( muyu_get_countries_data() as $code => $data ) {
+                if ( empty( $data['host'] ) ) {
+                    continue;
+                }
+                $host_parts = explode( '.', $data['host'] );
+                if ( isset( $host_parts[0] ) && 'muyunicos' !== $host_parts[0] ) {
+                    $subdomain_map[ strtolower( $host_parts[0] ) ] = $code;
+                }
+            }
+        }
+
+        return $subdomain_map[ $subdomain ] ?? 'AR';
+    }
+}
+
 if ( ! function_exists( 'muyu_get_current_country_from_subdomain' ) ) {
     /**
      * Detecta el código de país según el subdominio actual
@@ -149,34 +226,7 @@ if ( ! function_exists( 'muyu_get_current_country_from_subdomain' ) ) {
      * @return string Código de país (AR por defecto)
      */
     function muyu_get_current_country_from_subdomain() {
-        // Eliminar puerto si existe (ej: :80, :443, :8080)
-        $current_host = preg_replace( '/:\d+$/', '', trim( $_SERVER['HTTP_HOST'] ?? '' ) );
-        $current_host = str_replace( 'www.', '', $current_host );
-        $main_domain = muyu_get_main_domain();
-        
-        // Si es el dominio principal, es AR
-        if ( $current_host === $main_domain ) {
-            return 'AR';
-        }
-        
-        $subdomain = str_replace( '.' . $main_domain, '', $current_host );
-        $subdomain = strtolower( $subdomain );
-        
-        // Construir mapa optimizado solo una vez por petición
-        static $subdomain_map = null;
-        if ( $subdomain_map === null ) {
-            $subdomain_map = [];
-            foreach ( muyu_get_countries_data() as $code => $data ) {
-                $host_parts = explode( '.', $data['host'] );
-                if ( $host_parts[0] !== 'muyunicos' ) { // Ignorar el main_domain que es 'muyunicos.com'
-                    $subdomain_map[ strtolower( $host_parts[0] ) ] = $code;
-                }
-            }
-            // Alias manuales históricos (compatibilidad hacia atrás)
-            $subdomain_map['mexico'] = 'MX';
-        }
-        
-        return $subdomain_map[ $subdomain ] ?? 'AR';
+        return muyu_country_from_host( muyu_normalize_host() );
     }
 }
 
@@ -473,6 +523,22 @@ if ( ! function_exists( 'muyu_refresh_geolocation' ) ) {
 // DECIMALES DE PRECIO POR PAÍS
 // ============================================
 
+if ( ! function_exists( 'muyu_price_decimals_for_country' ) ) {
+    /**
+     * Fuente unica de decimales de precio por pais. La usan tanto el front
+     * (`mu_custom_price_decimals`) como el feed de Google (`mu_feed_google_decimals`)
+     * para que no diverjan.
+     *
+     * AR, CL y CO no usan decimales en la practica; el resto usa 2.
+     *
+     * @param string $code Codigo de pais.
+     * @return int Cantidad de decimales.
+     */
+    function muyu_price_decimals_for_country( $code ) {
+        return in_array( $code, array( 'AR', 'CL', 'CO' ), true ) ? 0 : 2;
+    }
+}
+
 if ( ! function_exists( 'mu_custom_price_decimals' ) ) {
     /**
      * Ajusta el número de decimales según el país detectado por URL.
@@ -490,14 +556,7 @@ if ( ! function_exists( 'mu_custom_price_decimals' ) ) {
         
         $country = muyu_get_current_country_from_subdomain();
         
-        // Países que no utilizan decimales en su e-commerce
-        $zero_decimals_countries = [ 'AR', 'CL', 'CO' ];
-        
-        if ( in_array( $country, $zero_decimals_countries, true ) ) {
-            return 0;
-        }
-        
-        return 2;
+        return muyu_price_decimals_for_country( $country );
     }
 }
 add_filter( 'wc_get_price_decimals', 'mu_custom_price_decimals', 99 );
@@ -531,8 +590,7 @@ if ( ! function_exists( 'mu_apply_country_by_domain' ) ) {
             return false; // Si WCPBC no está cargado, no interferir
         }
         
-        $current_host = preg_replace( '/:\d+$/', '', trim( $_SERVER['HTTP_HOST'] ?? '' ) );
-        $current_host = preg_replace( '/^www\./i', '', $current_host );
+        $current_host = muyu_normalize_host();
         
         $host_to_country_map = [];
         foreach ( muyu_get_countries_data() as $code => $data ) {
@@ -611,6 +669,39 @@ if ( ! function_exists( 'mu_apply_country_on_cart_loaded' ) ) {
     }
 }
 add_action( 'woocommerce_cart_loaded_from_session', 'mu_apply_country_on_cart_loaded', 5 );
+
+// ============================================
+// AVISO: WCPBC AUSENTE EN SUBDOMINIO NO-AR
+// ============================================
+
+if ( ! function_exists( 'mu_warn_wcpbc_missing' ) ) {
+    /**
+     * Registra una senal (una sola vez por request) cuando WCPBC no esta activo y
+     * el host es un subdominio no-AR: sin WCPBC los precios quedan en la moneda base
+     * (ARS) en todos los subdominios y el fallo es invisible. El aviso viaja por
+     * mu_perf_log (si existe) para no ensuciar la salida del front.
+     *
+     * @return void
+     */
+    function mu_warn_wcpbc_missing() {
+        static $done = false;
+        if ( $done ) {
+            return;
+        }
+        if ( class_exists( 'WC_Product_Price_Based_Country' ) ) {
+            return;
+        }
+        $country = muyu_get_current_country_from_subdomain();
+        if ( 'AR' === $country ) {
+            return;
+        }
+        $done = true;
+        if ( function_exists( 'mu_perf_log' ) ) {
+            mu_perf_log( 'WCPBC inactivo en subdominio no-AR: precios en moneda base', array( 'country' => $country ) );
+        }
+    }
+}
+add_action( 'template_redirect', 'mu_warn_wcpbc_missing', 99 );
 
 // ============================================
 // UBICACIÓN POR DEFECTO DEL CLIENTE (PAÍS DEL SUBDOMINIO)

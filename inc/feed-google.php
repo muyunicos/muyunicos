@@ -73,13 +73,15 @@ if ( ! function_exists( 'mu_feed_google_zone' ) ) {
 
 if ( ! function_exists( 'mu_feed_google_decimals' ) ) {
 	/**
-	 * Decimales del precio según el país (espejo de mu_custom_price_decimals).
+	 * Decimales del precio según el país (fuente unica: muyu_price_decimals_for_country).
 	 *
 	 * @param string $country Código de país.
 	 * @return int
 	 */
 	function mu_feed_google_decimals( $country ) {
-		return in_array( $country, array( 'AR', 'CL', 'CO' ), true ) ? 0 : 2;
+		return function_exists( 'muyu_price_decimals_for_country' )
+			? muyu_price_decimals_for_country( $country )
+			: ( in_array( $country, array( 'AR', 'CL', 'CO' ), true ) ? 0 : 2 );
 	}
 }
 
