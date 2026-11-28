@@ -643,6 +643,8 @@ if ( ! function_exists( 'mu_auto_detect_country_by_domain' ) ) {
 }
 add_action( 'template_redirect', 'mu_auto_detect_country_by_domain', 10 );
 add_action( 'woocommerce_init', 'mu_auto_detect_country_by_domain', 1 ); // Antes de WCPBC: sin esto, una sesion de otro subdominio (AR->BR) deja el HTML en ARS hasta el proximo request.
+add_action( 'woocommerce_init', 'mu_auto_detect_country_by_domain', 5 ); // [Fix 1st request] WooCommerce crea el customer en woocommerce_init p2; p1 es un no-op (customer null) y p10 ya es tarde (WCPBC ya calculo en ARS). p5 corre despues del customer y antes de WCPBC.
+add_action( 'wp', 'mu_auto_detect_country_by_domain', 5 ); // Refuerzo: `wp` corre despues de init/woocommerce_init y antes del render; cubre el caso en que WCPBC resuelva la zona de forma perezosa al primer acceso al precio.
 
 /**
  * Hook en woocommerce_checkout_update_order_review: AJAX del checkout.
