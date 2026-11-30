@@ -29,8 +29,21 @@ if ( ! defined( 'ABSPATH' ) ) exit;
 
 if ( ! function_exists( 'mu_wplng_body_class' ) ) {
     function mu_wplng_body_class( $classes ) {
-        $allowed_hosts = [ 'us.muyunicos.com', 'br.muyunicos.com' ];
-        $host = isset( $_SERVER['HTTP_HOST'] ) ? $_SERVER['HTTP_HOST'] : '';
+        // Allowlist derivada del mapa host->pais (muyu_host_to_country_map): hosts de
+        // los paises con prefijo de idioma (/pt, /en). Fallback minimo si faltan los
+        // helpers de geo.php.
+        $allowed_hosts = [];
+        if ( function_exists( 'muyu_host_to_country_map' ) && function_exists( 'muyu_country_language_prefix' ) ) {
+            foreach ( muyu_host_to_country_map() as $host => $code ) {
+                if ( '' !== muyu_country_language_prefix( $code ) ) {
+                    $allowed_hosts[] = $host;
+                }
+            }
+        }
+        if ( empty( $allowed_hosts ) ) {
+            $allowed_hosts = [ 'us.muyunicos.com', 'br.muyunicos.com' ];
+        }
+        $host = function_exists( 'muyu_normalize_host' ) ? muyu_normalize_host() : '';
         if ( ! in_array( $host, $allowed_hosts, true ) ) {
             $classes[] = 'mu-wplng-hide';
         }
@@ -459,7 +472,7 @@ if ( ! function_exists( 'mu_testimonios_i18n' ) ) {
 
         $lang = function_exists( 'muyu_get_current_language' ) ? muyu_get_current_language() : 'es';
 
-        return isset( $strings[ $lang ] ) ? $strings[ $lang ] : $strings['es'];
+        return function_exists( 'mu_i18n_pick' ) ? mu_i18n_pick( $strings, $lang ) : ( $strings[ $lang ] ?? $strings['es'] );
     }
 }
 

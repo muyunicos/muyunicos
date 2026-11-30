@@ -76,16 +76,7 @@ if ( ! function_exists( 'mu_idioma_raiz_fijar' ) ) {
         }
 
         // Sólo frontend real: el override no debe tocar peticiones técnicas.
-        if ( is_admin() || wp_doing_ajax() || wp_doing_cron() ) {
-            return;
-        }
-        if ( defined( 'REST_REQUEST' ) && REST_REQUEST ) {
-            return;
-        }
-        if ( defined( 'WP_CLI' ) && WP_CLI ) {
-            return;
-        }
-        if ( function_exists( 'wp_is_json_request' ) && wp_is_json_request() ) {
+        if ( function_exists( 'mu_is_technical_request' ) && mu_is_technical_request() ) {
             return;
         }
 

@@ -47,7 +47,11 @@
             auto_select: false
         });
 
-        window.google.accounts.id.prompt();
+        window.google.accounts.id.prompt(function (n) {
+            if (n.isNotDisplayed() || n.isSkippedMoment() || n.isDismissedMoment()) {
+                return;
+            }
+        });
         return true;
     }
 

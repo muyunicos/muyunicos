@@ -180,42 +180,46 @@ if ( ! function_exists( 'muyu_get_countries_data' ) ) {
     }
 }
 
+if ( ! function_exists( 'muyu_host_to_country_map' ) ) {
+    /**
+     * Mapa host normalizado -> codigo de pais, derivado de countries_data.
+     *
+     * Fuente unica para no mantener una lista duplicada a mano: la clave es el
+     * host completo normalizado (`muyunicos.com`, `br.muyunicos.com`, ...), no el
+     * prefijo de subdominio. Se cachea una sola vez por request.
+     *
+     * @return array<string,string> Host normalizado => codigo de pais.
+     */
+    function muyu_host_to_country_map() {
+        static $map = null;
+        if ( null !== $map ) {
+            return $map;
+        }
+
+        $map = [];
+        foreach ( muyu_get_countries_data() as $code => $data ) {
+            if ( empty( $data['host'] ) ) {
+                continue;
+            }
+            $map[ muyu_normalize_host( $data['host'] ) ] = $code;
+        }
+
+        return $map;
+    }
+}
+
 if ( ! function_exists( 'muyu_country_from_host' ) ) {
     /**
      * Resuelve el pais a partir de un host explicito (funcion pura, sin statics de
      * host: permite probar todos los subdominios en un mismo proceso).
      *
      * @param string $host Host a resolver.
-     * @return string Codigo de pais (AR por defecto).
+     * @return string Codigo de pais (AR por defecto, incluidos hosts desconocidos).
      */
     function muyu_country_from_host( $host ) {
-        $host        = muyu_normalize_host( $host );
-        $main_domain = muyu_get_main_domain( $host );
+        $map = muyu_host_to_country_map();
 
-        // Si es el dominio principal (o vacio), es AR.
-        if ( '' === $host || $host === $main_domain ) {
-            return 'AR';
-        }
-
-        $subdomain = strtolower( str_replace( '.' . $main_domain, '', $host ) );
-
-        // Mapa subdominio->pais derivado de countries_data (independiente del host:
-        // se cachea una sola vez por request).
-        static $subdomain_map = null;
-        if ( $subdomain_map === null ) {
-            $subdomain_map = [];
-            foreach ( muyu_get_countries_data() as $code => $data ) {
-                if ( empty( $data['host'] ) ) {
-                    continue;
-                }
-                $host_parts = explode( '.', $data['host'] );
-                if ( isset( $host_parts[0] ) && 'muyunicos' !== $host_parts[0] ) {
-                    $subdomain_map[ strtolower( $host_parts[0] ) ] = $code;
-                }
-            }
-        }
-
-        return $subdomain_map[ $subdomain ] ?? 'AR';
+        return $map[ muyu_normalize_host( $host ) ] ?? 'AR';
     }
 }
 
@@ -227,6 +231,23 @@ if ( ! function_exists( 'muyu_get_current_country_from_subdomain' ) ) {
      */
     function muyu_get_current_country_from_subdomain() {
         return muyu_country_from_host( muyu_normalize_host() );
+    }
+}
+
+if ( ! function_exists( 'muyu_current_country_name' ) ) {
+    /**
+     * Nombre legible del país del request actual (según el subdominio).
+     *
+     * Fuente única para títulos/metadatos que antes reimplementaban el lookup
+     * `$countries[ $code ]['name']`.
+     *
+     * @return string Nombre del país, o '' si no hay datos.
+     */
+    function muyu_current_country_name() {
+        $countries = muyu_get_countries_data();
+        $code      = muyu_get_current_country_from_subdomain();
+
+        return $countries[ $code ]['name'] ?? '';
     }
 }
 
@@ -290,233 +311,137 @@ if ( ! function_exists( 'muyu_normalize_query_string' ) ) {
     }
 }
 
-if ( ! function_exists( 'muyu_country_modal_text' ) ) {
+if ( ! function_exists( 'muyu_country_url' ) ) {
+    function muyu_country_url( $host, $prefix, $path, $qs = '', $scheme = 'https' ) {
+        $raw  = (string) $path;
+        $path = (string) wp_parse_url( $raw, PHP_URL_PATH );
+        if ( '' === $qs ) {
+            $qs = (string) wp_parse_url( $raw, PHP_URL_QUERY );
+        }
+        $target_path = ( '' === trim( $path, '/' ) )
+            ? '/'
+            : muyu_clean_uri( $prefix, $path );
+        $query = muyu_normalize_query_string( $qs );
+        return $scheme . '://' . rtrim( $host, '/' ) . $target_path . $query;
+    }
+}
+
+if ( ! function_exists( 'mu_i18n_pick' ) ) {
     /**
-     * Helper para obtener textos localizados del modal de país
-     * 
-     * @param string $code Código de país
-     * @param string $type Tipo de texto ('question', 'stay')
-     * @return string Texto localizado
+     * Selecciona el texto de un mapa i18n para el idioma dado, con fallback a 'es'.
+     *
+     * @param array  $map  Mapa clave => texto por idioma.
+     * @param string $lang Idioma actual.
+     * @return array|string
      */
-    function muyu_country_modal_text( $code, $type = 'question' ) {
+    function mu_i18n_pick( array $map, $lang ) {
+        return $map[ $lang ] ?? $map['es'] ?? $map;
+    }
+}
+
+if ( ! function_exists( 'muyu_country_modal_i18n' ) ) {
+    function muyu_country_modal_i18n( $lang ) {
         $text = [
             'pt' => [
-                'title' => '¡Olá!',
+                'title'    => '¡Olá!',
                 'question' => 'Você deseja comprar do %s?',
-                'stay' => 'Permanecer neste site e não perguntar novamente'
+                'stay'     => 'Permanecer neste site e não perguntar novamente',
             ],
             'en' => [
-                'title' => 'Hi!',
+                'title'    => 'Hi!',
                 'question' => 'Do you want to shop from %s?',
-                'stay' => 'Stay on this site and do not ask again'
+                'stay'     => 'Stay on this site and do not ask again',
             ],
             'es' => [
-                'title' => '¡Hola!',
+                'title'    => '¡Hola!',
                 'question' => '¿Quieres comprar desde %s?',
-                'stay' => 'Quedarme en este sitio'
-            ]
+                'stay'     => 'Quedarme en este sitio',
+            ],
         ];
-        
-        $countries = muyu_get_countries_data();
-        $lang = $countries[ $code ]['lang'] ?? 'es';
-        
-        return $text[ $lang ][ $type ] ?? $text['es'][ $type ];
+
+        return mu_i18n_pick( $text, $lang );
     }
 }
 
 // ============================================
-// GEOLOCALIZACIÓN CACHEADA AGRESIVA (24+ hour TTL)
+// GEOLOCALIZACIÓN (fuente única: subdominio)
 // ============================================
 
-if ( ! function_exists( 'muyu_get_geolocation_cache_key' ) ) {
-    /**
-     * Genera una clave de caché única para geolocalización basada en IP
-     *
-     * @return string Clave de caché
-     */
-    function muyu_get_geolocation_cache_key() {
-        $ip = isset( $_SERVER['REMOTE_ADDR'] ) ? sanitize_text_field( $_SERVER['REMOTE_ADDR'] ) : 'unknown';
-        return 'mu_geo_' . md5( $ip );
-    }
-}
+/**
+ * Pais por IP SIN sombra del dominio.
+ *
+ * A diferencia de la vieja `muyu_get_cached_geolocation()` (cuya prioridad "dominio
+ * primero" hacia que el pais siempre coincidiera con el host visitado —correcto para
+ * precios, ciego para el detector de IP—), esta funcion resuelve exclusivamente la
+ * geolocalizacion por IP de WooCommerce y la cachea en un transient propio. Es la
+ * UNICA excepcion UX a "el pais lo define el host": solo alimenta el modal; jamas
+ * precios/impuestos/checkout, que siguen usando el subdominio
+ * (muyu_get_current_country_from_subdomain).
+ *
+ * Si WooCommerce/MaxMind no estan disponibles devuelve null (degradacion aceptada:
+ * el modal no aparece).
+ *
+ * @return string|null Codigo ISO en mayusculas, o null.
+ */
+if ( ! function_exists( 'muyu_get_ip_country' ) ) {
+    function muyu_get_ip_country() {
+        static $ip_country = null;
 
-if ( ! function_exists( 'muyu_get_cached_geolocation' ) ) {
-    /**
-     * Devuelve el resultado de wc_get_customer_geolocation() con caché agresiva.
-     * ORDEN DE PRIORIDAD EMERGENCIA (para reducir DB load):
-     * 1. Caché de request (static variable)
-     * 2. Detección por dominio (más rápido, sin DB)
-     * 3. Cookie del cliente (24+ horas)
-     * 4. Transient WordPress (24+ horas)
-     * 5. Llamada a wc_get_customer_geolocation() (último recurso)
-     *
-     * @return array|null Array con clave 'country', o null si WC no está disponible.
-     */
-    function muyu_get_cached_geolocation() {
-        static $geo = null;
-
-        // 1. Caché de request (ya existente)
-        if ( $geo !== null ) {
-            return $geo;
+        if ( null !== $ip_country ) {
+            return $ip_country;
         }
 
-        // 2. PRIORIDAD: Detección por dominio (sin DB)
-        $country_from_domain = muyu_get_current_country_from_subdomain();
-        if ( ! empty( $country_from_domain ) ) {
-            $geo = [ 'country' => $country_from_domain ];
-            // Hook para performance monitoring (stats en memoria, sin log)
-            do_action( 'muyu_geolocation_cache_hit', 'domain' );
-            return $geo;
+        $ip        = isset( $_SERVER['REMOTE_ADDR'] ) ? sanitize_text_field( $_SERVER['REMOTE_ADDR'] ) : '';
+        $cache_key = 'muyu_ip_country_' . md5( $ip );
+
+        $cached = get_transient( $cache_key );
+        if ( false !== $cached && ! empty( $cached['country'] ) ) {
+            $ip_country = strtoupper( $cached['country'] );
+            return $ip_country;
         }
 
-        // 3. Verificar cookie de geolocalización caché (24+ horas)
-        if ( isset( $_COOKIE['muyu_geo_country'] ) && ! empty( $_COOKIE['muyu_geo_country'] ) ) {
-            $geo = [ 'country' => sanitize_text_field( $_COOKIE['muyu_geo_country'] ) ];
-            // Hook para performance monitoring (stats en memoria, sin log)
-            do_action( 'muyu_geolocation_cache_hit', 'cookie' );
-            return $geo;
-        }
-
-        // 4. Verificar transient WordPress (24+ horas)
-        $cache_key = muyu_get_geolocation_cache_key();
-        $cached_geo = get_transient( $cache_key );
-        
-        if ( $cached_geo !== false ) {
-            $geo = $cached_geo;
-            // Establecer cookie para futuras request
-            muyu_set_geolocation_cookie( $geo['country'] );
-            // Hook para performance monitoring (stats en memoria, sin log)
-            do_action( 'muyu_geolocation_cache_hit', 'transient' );
-            return $geo;
-        }
-
-        // 5. Llamada real a WooCommerce (último recurso)
-        if ( ! function_exists( 'wc_get_customer_geolocation' ) ||
-             ! function_exists( 'WC' ) ||
-             ! WC()->customer ) {
-            // Hook para cache miss cuando WC no está disponible
-            do_action( 'muyu_geolocation_cache_miss' );
+        if ( ! function_exists( 'wc_get_customer_geolocation' ) ) {
             return null;
-        }
-
-        // Hook para cache miss - estamos llamando a la DB
-        do_action( 'muyu_geolocation_cache_miss' );
-
-        if ( function_exists( 'mu_perf_log' ) ) {
-            mu_perf_log( 'Geolocation cache miss - calling DB', [
-                'cache_key' => $cache_key,
-                'cookies' => array_keys( $_COOKIE ),
-                'has_geo_cookie' => isset( $_COOKIE['muyu_geo_country'] )
-            ] );
         }
 
         try {
             $geo = wc_get_customer_geolocation();
-
-            // Guardar en transient (24+ horas) y cookie
-            if ( ! empty( $geo['country'] ) ) {
-                set_transient( $cache_key, $geo, DAY_IN_SECONDS );
-                muyu_set_geolocation_cookie( $geo['country'] );
-                
-                if ( function_exists( 'mu_perf_log' ) ) {
-                    mu_perf_log( 'Geolocation cached from DB', [
-                        'country' => $geo['country'],
-                        'cache_key' => $cache_key
-                    ] );
-                }
-            }
-
-            return $geo;
         } catch ( Exception $e ) {
-            // Fallback en caso de error de DB (como los "Commands out of sync" en los logs)
             if ( function_exists( 'mu_perf_log' ) ) {
-                mu_perf_log( 'Geolocation DB error, using domain fallback', [ 'error' => $e->getMessage() ] );
+                mu_perf_log( 'IP geolocation DB error', [ 'error' => $e->getMessage() ] );
             }
-            
-            // Fallback: usar detección por dominio actual
-            if ( ! empty( $country_from_domain ) ) {
-                $geo = [ 'country' => $country_from_domain ];
-                // Guardar en transient para evitar futuros errores
-                set_transient( $cache_key, $geo, DAY_IN_SECONDS );
-                muyu_set_geolocation_cookie( $country_from_domain );
-                
-                if ( function_exists( 'mu_perf_log' ) ) {
-                    mu_perf_log( 'Geolocation fallback to domain', [ 'country' => $country_from_domain ] );
-                }
-                
-                return $geo;
-            }
-            
             return null;
         }
+
+        if ( empty( $geo['country'] ) ) {
+            return null;
+        }
+
+        $ip_country = strtoupper( sanitize_text_field( $geo['country'] ) );
+        set_transient( $cache_key, [ 'country' => $ip_country ], DAY_IN_SECONDS );
+
+        return $ip_country;
     }
 }
 
-if ( ! function_exists( 'muyu_set_geolocation_cookie' ) ) {
-    /**
-     * Establece cookie de geolocalización con 24+ horas de duración
-     * Configurada para funcionar en todos los subdominios
-     *
-     * @param string $country_code Código de país (ej: 'AR', 'MX')
-     */
-    function muyu_set_geolocation_cookie( $country_code ) {
-        if ( headers_sent() ) {
-            return;
-        }
-
-        $host = str_replace( 'www.', '', preg_replace( '/:\d+$/', '', $_SERVER['HTTP_HOST'] ?? '' ));
-        $country_code = strtoupper( sanitize_text_field( $country_code ) );
-
-        // Obtener dominio principal para cookie multi-subdominio
-        $main_domain = muyu_get_main_domain();
-        
-        // Intentar múltiples métodos de cookie para máxima compatibilidad
-        // Método 1: Cookie multi-subdominio (falla en algunos navegadores)
-        $success1 = setcookie( 'muyu_geo_country', $country_code, time() + DAY_IN_SECONDS, '/', '.' . $main_domain, is_ssl(), true );
-        
-        // Método 2: Cookie solo para este dominio (fallback)
-        if ( ! $success1 ) {
-            setcookie( 'muyu_geo_country', $country_code, time() + DAY_IN_SECONDS, '/', $host, is_ssl(), true );
-        }
-        
-        // Método 3: Cookie sin dominio específico (último fallback)
-        if ( ! $success1 ) {
-            setcookie( 'muyu_geo_country', $country_code, time() + DAY_IN_SECONDS, '/', '', is_ssl(), true );
-        }
-    }
-}
-
-if ( ! function_exists( 'muyu_refresh_geolocation' ) ) {
-    /**
-     * Endpoint AJAX para refrescar geolocalización manualmente
-     * Útil cuando el usuario viaja o cambia de ubicación
-     */
-    function muyu_refresh_geolocation() {
+/**
+ * Endpoint AJAX de solo lectura: devuelve el pais por IP para el JS del modal.
+ * No borra cookies/transients (a diferencia de la vieja muyu_refresh_geolocation):
+ * es una lectura ligera, cacheada server-side en transient propio.
+ */
+if ( ! function_exists( 'mu_ip_country_endpoint' ) ) {
+    function mu_ip_country_endpoint() {
         check_ajax_referer( 'mu-geo-refresh', 'nonce' );
 
-        // Eliminar caches
-        $cache_key = muyu_get_geolocation_cache_key();
-        delete_transient( $cache_key );
-        
-        // Eliminar cookie
-        $host = str_replace( 'www.', '', preg_replace( '/:\d+$/', '', $_SERVER['HTTP_HOST'] ?? '' ));
-        setcookie( 'muyu_geo_country', '', time() - YEAR_IN_SECONDS, '/', $host, is_ssl(), true );
-
-        // Forzar nueva detección
-        if ( function_exists( 'wc_get_customer_geolocation' ) ) {
-            $geo = wc_get_customer_geolocation();
-            
-            if ( ! empty( $geo['country'] ) ) {
-                set_transient( $cache_key, $geo, DAY_IN_SECONDS );
-                muyu_set_geolocation_cookie( $geo['country'] );
-                wp_send_json_success( [ 'country' => $geo['country'] ] );
-            }
+        $country = muyu_get_ip_country();
+        if ( empty( $country ) ) {
+            wp_send_json_error( [ 'message' => 'Pais por IP no disponible' ] );
         }
 
-        wp_send_json_error( [ 'message' => 'No se pudo determinar la ubicación' ] );
+        wp_send_json_success( [ 'country' => $country ] );
     }
-    add_action( 'wp_ajax_mu_refresh_geolocation', 'muyu_refresh_geolocation' );
-    add_action( 'wp_ajax_nopriv_mu_refresh_geolocation', 'muyu_refresh_geolocation' );
+    add_action( 'wp_ajax_mu_ip_country', 'mu_ip_country_endpoint' );
+    add_action( 'wp_ajax_nopriv_mu_ip_country', 'mu_ip_country_endpoint' );
 }
 
 // ============================================
@@ -591,14 +516,13 @@ if ( ! function_exists( 'mu_apply_country_by_domain' ) ) {
         }
         
         $current_host = muyu_normalize_host();
-        
-        $host_to_country_map = [];
-        foreach ( muyu_get_countries_data() as $code => $data ) {
-            $host_to_country_map[ $data['host'] ] = $code;
-        }
-        
-        if ( ! array_key_exists( $current_host, $host_to_country_map ) ) return false;
-        
+
+        $host_to_country_map = muyu_host_to_country_map();
+
+        // Host desconocido (subdominio no registrado): no se fuerza pais; se deja
+        // que WooCommerce/WCPBC resuelvan con el default. `isset` preserva este skip.
+        if ( ! isset( $host_to_country_map[ $current_host ] ) ) return false;
+
         $detected_country_code = $host_to_country_map[ $current_host ];
         $current_billing       = WC()->customer->get_billing_country();
         
@@ -754,16 +678,25 @@ if ( ! function_exists( 'mu_default_location_array_by_domain' ) ) {
 
 if ( ! function_exists( 'mostrar_nombre_pais_facturacion' ) ) {
     /**
-     * Shortcode que muestra el nombre del país de facturación actual
-     * 
+     * Shortcode que muestra el nombre del país de facturación actual.
+     *
+     * Fuente primaria: muyu_current_country_name() (el país lo define el subdominio).
+     * Fallback: el nombre del país de billing de WooCommerce, por si el subdominio no
+     * resuelve (p. ej. un host no registrado). No se pierde el fallback histórico.
+     *
      * @return string Nombre del país o string vacío
      */
     function mostrar_nombre_pais_facturacion() {
+        $name = function_exists( 'muyu_current_country_name' ) ? muyu_current_country_name() : '';
+        if ( '' !== $name ) {
+            return esc_html( $name );
+        }
+
         if ( ! function_exists( 'WC' ) || ! WC()->customer ) return '';
-        
+
         $country_code = WC()->customer->get_billing_country();
         if ( empty( $country_code ) ) return '';
-        
+
         $countries = WC()->countries->get_countries();
         return isset( $countries[ $country_code ] ) ? esc_html( $countries[ $country_code ] ) : '';
     }
@@ -774,133 +707,79 @@ add_shortcode( 'mi_pais_facturacion', 'mostrar_nombre_pais_facturacion' );
 // MODAL DE SUGERENCIA DE PAÍS
 // ============================================
 
-if ( ! function_exists( 'mu_should_show_country_modal' ) ) {
+if ( ! function_exists( 'mu_is_technical_request' ) ) {
     /**
-     * Determina si debe mostrarse el modal de sugerencia de país.
-     * Consume muyu_get_cached_geolocation() para evitar doble request.
+     * True si el request NO es del front del comprador (admin, AJAX, cron, feed,
+     * REST, WP-CLI o JSON). Fuente unica para los guards de las funciones de front.
      *
-     * @return bool True si debe mostrarse
+     * @return bool
      */
-    function mu_should_show_country_modal() {
-        $current_domain = preg_replace( '/:\d+$/', '', trim( $_SERVER['HTTP_HOST'] ?? '' ) );
-        
-        // Si ya eligió quedarse, no mostrar
-        if ( isset( $_COOKIE['muyu_stay_here'] ) && $_COOKIE['muyu_stay_here'] == $current_domain ) {
-            return false;
-        }
-        
-        // Geolocalización cacheada — una sola llamada por request
-        $geo = muyu_get_cached_geolocation();
-        $user_country = ( ! empty( $geo['country'] ) ) ? strtoupper( $geo['country'] ) : null;
-        
-        if ( ! $user_country ) return false;
-        
-        // Verificar si el país del usuario está configurado
-        $countries = muyu_get_countries_data();
-        if ( ! isset( $countries[ $user_country ] ) ) return false;
-        
-        // Si ya está en el dominio correcto, no mostrar
-        $target = $countries[ $user_country ];
-        if ( $target['host'] === $current_domain ) return false;
-        
-        return true;
+    function mu_is_technical_request() {
+        if ( is_admin() || wp_doing_ajax() || wp_doing_cron() || is_feed() ) return true;
+        if ( defined( 'REST_REQUEST' ) && REST_REQUEST ) return true;
+        if ( defined( 'WP_CLI' ) && WP_CLI ) return true;
+        if ( function_exists( 'wp_is_json_request' ) && wp_is_json_request() ) return true;
+        return false;
     }
 }
 
 /**
- * Enqueue condicional del modal de país.
- * Protegido con function_exists() para compatibilidad con snippets/plugins externos.
+ * Encola SIEMPRE el modal en el front con configuracion cache-safe.
+ *
+ * El HTML cacheado por LiteSpeed es agnostico (sin logica de IP server-side); la
+ * decision de mostrar el modal la toma country-modal.js por IP. La config
+ * `muGeoData` depende solo de host+path (cache por subdominio), nunca de la IP.
  */
 if ( ! function_exists( 'mu_country_modal_enqueue' ) ) {
     function mu_country_modal_enqueue() {
-        if ( is_admin() || ! mu_should_show_country_modal() ) return;
-        
+        if ( is_admin() ) return;
+
         $theme_version = wp_get_theme()->get( 'Version' );
-        $theme_uri = get_stylesheet_directory_uri();
-        
+        $theme_uri     = get_stylesheet_directory_uri();
+
         wp_enqueue_style( 'mu-country-modal', $theme_uri . '/css/components/country-modal.css', [ 'mu-base' ], $theme_version );
         wp_enqueue_script( 'mu-country-modal-js', $theme_uri . '/js/country-modal.js', [], $theme_version, true );
-        
-        // Pasar datos AJAX para refresh de geolocalización
-        // Solo localizar si el script fue enqueued correctamente
-        if ( wp_script_is( 'mu-country-modal-js', 'enqueued' ) ) {
-            wp_localize_script( 'mu-country-modal-js', 'muGeoData', [
-                'ajaxUrl' => admin_url( 'admin-ajax.php' ),
-                'nonce'   => wp_create_nonce( 'mu-geo-refresh' ),
-                'refreshEndpoint' => 'mu_refresh_geolocation',
-            ]);
+
+        if ( ! wp_script_is( 'mu-country-modal-js', 'enqueued' ) ) {
+            return;
         }
+
+        $countries      = muyu_get_countries_data();
+        $current_host   = muyu_normalize_host();
+        $request_uri    = $_SERVER['REQUEST_URI'] ?? '/';
+        $request_path   = (string) wp_parse_url( $request_uri, PHP_URL_PATH );
+        $request_qs     = muyu_normalize_query_string( (string) wp_parse_url( $request_uri, PHP_URL_QUERY ) );
+        $is_root        = ( '' === trim( $request_path, '/' ) );
+
+        // URLs destino listas por pais: quitar prefijo de idioma actual, agregar el
+        // del pais destino (raiz sin prefijo: BR/US ya se sirven en su idioma), query
+        // normalizada. Depende solo de host+path => cache-safe por subdominio.
+        $countries_map = [];
+        foreach ( $countries as $code => $data ) {
+            $prefix      = muyu_country_language_prefix( $code );
+            $target_path = $is_root ? '/' : muyu_clean_uri( $prefix, $request_path );
+            $countries_map[ $code ] = [
+                'name' => $data['name'],
+                'flag' => $data['flag'],
+                'host' => muyu_normalize_host( $data['host'] ),
+                'url'  => 'https://' . rtrim( $data['host'], '/' ) . $target_path . $request_qs,
+            ];
+        }
+
+        $lang       = muyu_get_current_language();
+        $modal_text = muyu_country_modal_i18n( $lang );
+
+        wp_localize_script( 'mu-country-modal-js', 'muGeoData', [
+            'currentHost' => $current_host,
+            'countries'   => $countries_map,
+            'i18n'        => $modal_text,
+            'stayCookie'  => 'muyu_stay_here',
+            'ajaxUrl'     => admin_url( 'admin-ajax.php' ),
+            'nonce'       => wp_create_nonce( 'mu-geo-refresh' ),
+            'ipEndpoint'  => 'mu_ip_country',
+        ] );
     }
     add_action( 'wp_enqueue_scripts', 'mu_country_modal_enqueue', 30 );
-}
-
-/**
- * Renderiza el HTML del modal de país en wp_footer.
- * Reutiliza la geolocalización ya cacheada por muyu_get_cached_geolocation().
- * Protegido con function_exists() para compatibilidad con snippets/plugins externos.
- */
-if ( ! function_exists( 'mu_country_modal_html' ) ) {
-    function mu_country_modal_html() {
-        if ( is_admin() || ! mu_should_show_country_modal() ) return;
-        
-        $countries    = muyu_get_countries_data();
-        $request_uri  = $_SERVER['REQUEST_URI'] ?? '/';
-        $current_domain = preg_replace( '/:\d+$/', '', trim( $_SERVER['HTTP_HOST'] ?? '' ) );
-        
-        // Geolocalización cacheada — sin segunda llamada a wc_get_customer_geolocation()
-        $geo          = muyu_get_cached_geolocation();
-        $user_country = ( ! empty( $geo['country'] ) ) ? strtoupper( $geo['country'] ) : null;
-        
-        if ( ! $user_country || ! isset( $countries[ $user_country ] ) ) return;
-        
-        $target        = $countries[ $user_country ];
-        $prefix        = muyu_country_language_prefix( $user_country );
-        // Solo el path + query normalizada: propagar la query cruda (con '*',
-        // '+', '@' del parámetro `_gl`) provoca un 301 del core que descarta el
-        // prefijo de idioma. Ver muyu_normalize_query_string().
-        $final_request = muyu_clean_uri( $prefix, (string) wp_parse_url( $request_uri, PHP_URL_PATH ) )
-            . muyu_normalize_query_string( (string) wp_parse_url( $request_uri, PHP_URL_QUERY ) );
-        $target_url    = 'https://' . rtrim( $target['host'], '/' ) . $final_request;
-        $modal_title = muyu_country_modal_text( $user_country, 'title' );
-        $modal_question = sprintf( muyu_country_modal_text( $user_country, 'question' ), $target['name'] );
-        $modal_stay     = muyu_country_modal_text( $user_country, 'stay' );
-        $flag_url       = 'https://flagcdn.com/w40/' . esc_attr( $target['flag'] ) . '.png';
-        ?>
-        <div id="muyu-country-modal-overlay" class="mu-modal-overlay" 
-     data-current-domain="<?php echo esc_attr( $current_domain ); ?>"
-     role="dialog" 
-     aria-modal="true" 
-     aria-labelledby="mu-modal-title" 
-     aria-describedby="mu-modal-subtitle">
-            <div id="muyu-country-modal" class="mu-modal-container">
-                <div class="mu-modal-content">  
-                   <button id="muyu-country-close" class="mu-modal-close" type="button" aria-label="Cerrar">
-    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-        <line x1="18" y1="6" x2="6" y2="18"></line>
-        <line x1="6" y1="6" x2="18" y2="18"></line>
-    </svg>
-</button>
-<div class="mu-modal-header">
-                    <h2 id="mu-modal-title"><?php echo esc_html( $modal_title ); ?></h2>
-                    <p class="mu-modal-subtitle" id="mu-modal-subtitle">
-                          <?php echo esc_html( $modal_question ); ?>
-                            <img src="<?php echo esc_attr( $flag_url ); ?>" alt="<?php echo esc_attr( $target['name'] ); ?>" />
-                        </p>
-                </div>
-                    <div>
-                        <a href="<?php echo esc_url( $target_url ); ?>" rel="nofollow" class="muyu-country-btn">
-                            Ir a Muy Únicos <?php echo esc_html( $target['name'] ); ?>
-                        </a>
-                    </div>
-                    <button id="muyu-country-stay" class="muyu-country-stay-btn">
-                        <?php echo esc_html( $modal_stay ); ?>
-                    </button>
-                </div>
-            </div> 
-        </div>
-        <?php
-    }
-    add_action( 'wp_footer', 'mu_country_modal_html', 100 );
 }
 
 // ============================================
@@ -917,19 +796,19 @@ if ( ! function_exists( 'render_country_redirect_selector' ) ) {
         if ( ! function_exists( 'WC' ) || ! WC()->customer ) return '';
         
         $countries_data = muyu_get_countries_data();
-        $current_country_code = WC()->customer->get_billing_country() ?: 'AR';
+        // El selector marca por SUBDOMINIO, no por billing: el subdominio es la
+        // fuente de verdad del país (define moneda, impuestos y envíos). Subdominio
+        // y billing no deberían divergir: al cambiar `billing_country`,
+        // js/checkout.js redirige al subdominio del país (muCheckout.currentCountry
+        // = subdominio, functions.php) y el servidor mantiene billing=subdominio en
+        // template_redirect/woocommerce_init/wp/checkout/cart (mu_apply_country_by_domain).
+        $current_country_code = muyu_get_current_country_from_subdomain();
         
         if ( ! isset( $countries_data[ $current_country_code ] ) ) $current_country_code = 'AR';
         
         $current_country_data = $countries_data[ $current_country_code ];
         $request_uri = $_SERVER['REQUEST_URI'] ?? '/';
         $scheme = ( isset( $_SERVER['HTTPS'] ) && $_SERVER['HTTPS'] !== 'off' ) ? 'https' : 'http';
-
-        // Path + query normalizada: ver muyu_normalize_query_string(). Evita
-        // arrastrar caracteres crudos a otro subdominio y, sobre todo, el 301
-        // canónico que devuelve al visitante a la home sin el prefijo.
-        $request_path = (string) wp_parse_url( $request_uri, PHP_URL_PATH );
-        $request_qs   = muyu_normalize_query_string( (string) wp_parse_url( $request_uri, PHP_URL_QUERY ) );
 
         ob_start();
         ?>
@@ -943,14 +822,7 @@ if ( ! function_exists( 'render_country_redirect_selector' ) ) {
                     <?php if ( $code !== $current_country_code ) : ?>
                         <?php
                         $prefix = muyu_country_language_prefix( $code );
-                        // En la RAIZ, BR/US ya se sirven en su idioma sin prefijo
-                        // (inc/idioma-raiz.php): apuntar directo a '/' evita el 301
-                        // de /pt/ y /en/ -> raiz. En rutas internas se conserva el
-                        // prefijo (br/tienda/ -> /pt/tienda/).
-                        $target_path = ( '' === trim( $request_path, '/' ) )
-                            ? '/'
-                            : muyu_clean_uri( $prefix, $request_path );
-                        $target_url = $scheme . '://' . rtrim( $country['host'], '/' ) . $target_path . $request_qs;
+                        $target_url = muyu_country_url( $country['host'], $prefix, $request_uri, '', $scheme );
                         ?>
                         <li>
                             <a href="<?php echo esc_url( $target_url ); ?>">

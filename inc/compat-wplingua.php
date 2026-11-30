@@ -337,8 +337,8 @@ if ( ! function_exists( 'mu_wplingua_keep_language_prefix' ) ) {
         //    solicitado; no se tocan destinos de otros hosts (pasarelas,
         //    terceros, ni otros subdominios de país, donde el prefijo correcto
         //    sería otro distinto al de esta petición).
-        $host_destino = strtolower( (string) $parts['host'] );
-        $host_actual  = strtolower( preg_replace( '/:\d+$/', '', (string) ( $_SERVER['HTTP_HOST'] ?? '' ) ) );
+        $host_destino = function_exists( 'muyu_normalize_host' ) ? muyu_normalize_host( (string) $parts['host'] ) : strtolower( (string) $parts['host'] );
+        $host_actual  = function_exists( 'muyu_normalize_host' ) ? muyu_normalize_host() : strtolower( preg_replace( '/:\d+$/', '', (string) ( $_SERVER['HTTP_HOST'] ?? '' ) ) );
 
         if ( '' === $host_actual || $host_destino !== $host_actual ) {
             return $location;

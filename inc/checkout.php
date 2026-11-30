@@ -56,9 +56,10 @@ if ( ! function_exists( 'mu_has_physical_products' ) ) {
         if ( $has_physical !== null ) return $has_physical;
 
         $has_physical = false;
-        if ( WC()->cart ) {
+        if ( function_exists( 'WC' ) && WC()->cart ) {
             foreach ( WC()->cart->get_cart() as $cart_item ) {
-                if ( ! $cart_item['data']->is_virtual() && ! $cart_item['data']->is_downloadable() ) {
+                $product = $cart_item['data'] ?? null;
+                if ( $product && ! $product->is_virtual() && ! $product->is_downloadable() ) {
                     $has_physical = true;
                     break;
                 }
@@ -633,6 +634,15 @@ if ( ! function_exists( 'mu_get_payment_gateways_country_rules' ) ) {
 if ( ! function_exists( 'mu_get_customer_country' ) ) {
     /**
      * País del comprador: billing con fallback a shipping.
+     *
+     * Es la fuente semántica de pagos (reglas de medios de pago por país): usa
+     * billing/shipping a propósito, no el subdominio. En esta arquitectura el
+     * servidor fuerza billing = subdominio (mu_apply_country_by_domain), así que
+     * ambos convergen; se conserva billing/shipping porque es lo que el comprador
+     * declaró y lo que WCPBC/WC usan para decidir qué medios ofrecer.
+     *
+     * No confundir con muyu_get_current_country() (inc/country-scope.php), que es
+     * alias del subdominio (país de la tienda), no del comprador.
      *
      * @return string Código ISO en mayúsculas, o '' si no se puede determinar.
      */

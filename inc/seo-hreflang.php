@@ -51,7 +51,6 @@ if ( ! function_exists( 'mu_add_hreflang_tags' ) ) {
         
         // Obtener URL actual
         $current_url = home_url( $_SERVER['REQUEST_URI'] );
-        $current_host = parse_url( $current_url, PHP_URL_HOST );
         
         // Obtener país actual
         $current_country = muyu_get_current_country_from_subdomain();
@@ -68,30 +67,12 @@ if ( ! function_exists( 'mu_add_hreflang_tags' ) ) {
             $country_host = $country_data['host'];
             $country_lang = $country_data['lang'];
             
-            // Construir URL para este país
-            $country_url = str_replace( $current_host, $country_host, $current_url );
-            
-            // Agregar prefijo de idioma si es necesario, preservando host y query.
-            // (El str_replace sobre la URL completa corrompía la home: '/' → https:/pt//pt/...)
-            $prefix = muyu_country_language_prefix( $country_code );
-            if ( $prefix ) {
-                $parts = parse_url( $country_url );
-                $path  = isset( $parts['path'] ) && '' !== $parts['path'] ? (string) $parts['path'] : '/';
-                if ( 0 !== strpos( $path, $prefix . '/' ) && $path !== $prefix ) {
-                    $nuevo = ( ! empty( $parts['scheme'] ) ? $parts['scheme'] : 'https' ) . '://' . $parts['host'];
-                    if ( ! empty( $parts['port'] ) ) {
-                        $nuevo .= ':' . (int) $parts['port'];
-                    }
-                    $nuevo .= $prefix . $path;
-                    if ( ! empty( $parts['query'] ) ) {
-                        $nuevo .= '?' . $parts['query'];
-                    }
-                    if ( ! empty( $parts['fragment'] ) ) {
-                        $nuevo .= '#' . $parts['fragment'];
-                    }
-                    $country_url = $nuevo;
-                }
-            }
+            // URL del país con muyu_country_url: cambia el host, aplica el prefijo
+            // de idioma sin duplicarlo (muyu_clean_uri es idempotente) y preserva la
+            // query. En la raíz BR/US devuelve '/' (sin /pt|/en), alineado con
+            // inc/idioma-raiz.php; en rutas internas conserva el prefijo.
+            $prefix      = muyu_country_language_prefix( $country_code );
+            $country_url = muyu_country_url( $country_host, $prefix, $current_url );
             
             // Código hreflang por región: idioma (ISO 639-1) + país (ISO 3166-1 alpha-2),
             // p. ej. es-MX, es-CO, es-ES, es-CL, es-PE, es-EC, es-CR, pt-BR, en-US.
@@ -107,8 +88,8 @@ if ( ! function_exists( 'mu_add_hreflang_tags' ) ) {
         // Agregar x-default apuntando a la versión principal (AR)
         $main_country = 'AR';
         if ( isset( $countries[ $main_country ] ) ) {
-            $main_host = $countries[ $main_country ]['host'];
-            $default_url = str_replace( $current_host, $main_host, $current_url );
+            $main_host   = $countries[ $main_country ]['host'];
+            $default_url = muyu_country_url( $main_host, '', $current_url );
             $hreflang_tags[] = [
                 'url' => $default_url,
                 'hreflang' => 'x-default',
@@ -138,12 +119,8 @@ if ( ! function_exists( 'mu_localize_document_title' ) ) {
     function mu_localize_document_title( $title ) {
         if ( is_admin() || is_front_page() ) return $title;
         
-        $current_country = muyu_get_current_country_from_subdomain();
-        $countries = muyu_get_countries_data();
-        
-        if ( ! isset( $countries[ $current_country ] ) ) return $title;
-        
-        $country_name = $countries[ $current_country ]['name'];
+        $country_name = function_exists( 'muyu_current_country_name' ) ? muyu_current_country_name() : '';
+        if ( '' === $country_name ) return $title;
         
         // Agregar nombre del país al título si no está presente
         if ( strpos( $title, $country_name ) === false ) {
@@ -153,7 +130,6 @@ if ( ! function_exists( 'mu_localize_document_title' ) ) {
         return $title;
     }
     add_filter( 'pre_get_document_title', 'mu_localize_document_title', 10 );
-    add_filter( 'wp_title', 'mu_localize_document_title', 10 );
 }
 
 // ============================================
@@ -237,12 +213,8 @@ if ( ! function_exists( 'mu_localize_meta_description' ) ) {
     function mu_localize_meta_description( $description ) {
         if ( is_admin() || empty( $description ) ) return $description;
         
-        $current_country = muyu_get_current_country_from_subdomain();
-        $countries = muyu_get_countries_data();
-        
-        if ( ! isset( $countries[ $current_country ] ) ) return $description;
-        
-        $country_name = $countries[ $current_country ]['name'];
+        $country_name = function_exists( 'muyu_current_country_name' ) ? muyu_current_country_name() : '';
+        if ( '' === $country_name ) return $description;
         
         // Agregar localización a la descripción
         $localized_suffix = ' Compra online en ' . $country_name;
@@ -269,11 +241,18 @@ if ( ! function_exists( 'mu_fix_canonical_url' ) ) {
     function mu_fix_canonical_url( $canonical_url ) {
         if ( is_admin() ) return $canonical_url;
         
-        $current_host = parse_url( $canonical_url, PHP_URL_HOST );
+        $current_host  = wp_parse_url( $canonical_url, PHP_URL_HOST );
         $expected_host = $_SERVER['HTTP_HOST'] ?? '';
         
+        // Comparar hosts normalizados (sin www, puerto ni mayúsculas) para no
+        // reescribir la canónica por diferencias cosméticas; el str_replace de
+        // salida sigue usando el host crudo.
+        $same_host = function_exists( 'muyu_normalize_host' )
+            ? muyu_normalize_host( (string) $current_host ) === muyu_normalize_host( (string) $expected_host )
+            : $current_host === $expected_host;
+        
         // Si el host canonical no coincide con el actual, corregirlo
-        if ( $current_host !== $expected_host ) {
+        if ( ! $same_host ) {
             $canonical_url = str_replace( $current_host, $expected_host, $canonical_url );
         }
         

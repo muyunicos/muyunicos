@@ -181,7 +181,7 @@ if ( ! function_exists( 'mu_review_link_key' ) ) {
             return '';
         }
 
-        $host = strtolower( preg_replace( '/^www\./', '', (string) $parts['host'] ) );
+        $host = function_exists( 'muyu_normalize_host' ) ? muyu_normalize_host( (string) $parts['host'] ) : strtolower( preg_replace( '/^www\./', '', (string) $parts['host'] ) );
 
         return $host . '/maps/contrib/' . strtolower( $match[1] );
     }

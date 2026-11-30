@@ -26,6 +26,8 @@ if ( ! function_exists( 'mu_perf_is_enabled' ) ) {
      * @return bool True si el monitoreo está habilitado
      */
     function mu_perf_is_enabled() {
+        // false fijo: el monitoreo queda DORMIDO. Los hooks que emite geo.php
+        // (muyu_geolocation_cache_hit/miss) no tienen efecto mientras siga en false.
         return false; // current_user_can( 'manage_options' ) || ( defined( 'WP_DEBUG' ) && WP_DEBUG );
     }
 }

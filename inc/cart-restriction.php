@@ -23,32 +23,6 @@ if ( ! defined( 'ABSPATH' ) ) exit;
 // HELPERS
 // ============================================
 
-if ( ! function_exists( 'mu_cart_has_physical_products' ) ) {
-    /**
-     * Verifica si el carrito contiene productos físicos.
-     * Independiente de mu_has_physical_products() de checkout.php
-     * para no depender del orden de carga de módulos.
-     *
-     * @return bool
-     */
-    function mu_cart_has_physical_products() {
-        static $has_physical = null;
-        if ( $has_physical !== null ) return $has_physical;
-
-        $has_physical = false;
-        if ( function_exists( 'WC' ) && WC()->cart ) {
-            foreach ( WC()->cart->get_cart() as $cart_item ) {
-                $product = $cart_item['data'] ?? null;
-                if ( $product && ! $product->is_virtual() && ! $product->is_downloadable() ) {
-                    $has_physical = true;
-                    break;
-                }
-            }
-        }
-        return $has_physical;
-    }
-}
-
 if ( ! function_exists( 'mu_cart_restriction_is_active' ) ) {
     /**
      * Determina si la restricción de carrito aplica:
@@ -60,25 +34,8 @@ if ( ! function_exists( 'mu_cart_restriction_is_active' ) ) {
         if ( is_admin() && ! wp_doing_ajax() ) return false;
         if ( ! function_exists( 'muyu_is_restricted_user' ) ) return false;
         if ( ! muyu_is_restricted_user() ) return false;
-        return mu_cart_has_physical_products();
-    }
-}
-
-if ( ! function_exists( 'mu_cart_restriction_get_country_name' ) ) {
-    /**
-     * Obtiene el nombre del país actual (para el mensaje localizado).
-     *
-     * @return string Nombre del país
-     */
-    function mu_cart_restriction_get_country_name() {
-        if ( function_exists( 'muyu_get_current_country_from_subdomain' ) && function_exists( 'muyu_get_countries_data' ) ) {
-            $code = muyu_get_current_country_from_subdomain();
-            $countries = muyu_get_countries_data();
-            if ( isset( $countries[ $code ] ) ) {
-                return $countries[ $code ]['name'];
-            }
-        }
-        return '';
+        // Fuente unica: mu_has_physical_products() (inc/checkout.php).
+        return function_exists( 'mu_has_physical_products' ) ? mu_has_physical_products() : false;
     }
 }
 
@@ -89,7 +46,7 @@ if ( ! function_exists( 'mu_cart_restriction_get_messages' ) ) {
      * @return array{title: string, message: string, remove: string, back: string}
      */
     function mu_cart_restriction_get_messages() {
-        $country_name = mu_cart_restriction_get_country_name();
+        $country_name = function_exists( 'muyu_current_country_name' ) ? muyu_current_country_name() : '';
 
         $texts = [
             'pt' => [
@@ -121,14 +78,9 @@ if ( ! function_exists( 'mu_cart_restriction_get_messages' ) ) {
             ],
         ];
 
-        $lang = 'es';
-        if ( function_exists( 'muyu_get_current_country_from_subdomain' ) && function_exists( 'muyu_get_countries_data' ) ) {
-            $code = muyu_get_current_country_from_subdomain();
-            $countries = muyu_get_countries_data();
-            $lang = $countries[ $code ]['lang'] ?? 'es';
-        }
+        $lang = function_exists( 'muyu_get_current_language' ) ? muyu_get_current_language() : 'es';
 
-        return $texts[ $lang ] ?? $texts['es'];
+        return function_exists( 'mu_i18n_pick' ) ? mu_i18n_pick( $texts, $lang ) : ( $texts[ $lang ] ?? $texts['es'] );
     }
 }
 
@@ -145,13 +97,14 @@ if ( ! function_exists( 'mu_cart_restriction_notice' ) ) {
         if ( ! mu_cart_restriction_is_active() ) return;
 
         $messages = mu_cart_restriction_get_messages();
-        $country_name = mu_cart_restriction_get_country_name();
+        $country_name = function_exists( 'muyu_current_country_name' ) ? muyu_current_country_name() : '';
         $back_url = 'https://muyunicos.com/';
 
-        // Preservar la URI actual al volver a Argentina
-        if ( function_exists( 'muyu_country_language_prefix' ) && function_exists( 'muyu_clean_uri' ) ) {
+        // Preservar la URI actual al volver a Argentina, normalizando la query
+        // (muyu_country_url reutiliza muyu_clean_uri + muyu_normalize_query_string).
+        if ( function_exists( 'muyu_country_url' ) ) {
             $request_uri = $_SERVER['REQUEST_URI'] ?? '/';
-            $back_url = 'https://muyunicos.com' . muyu_clean_uri( '', $request_uri );
+            $back_url    = muyu_country_url( 'muyunicos.com', '', $request_uri );
         }
 
         ?>

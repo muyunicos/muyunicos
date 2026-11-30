@@ -47,8 +47,7 @@ if ( ! function_exists( 'mu_jetpack_search_is_active' ) ) {
 if ( ! function_exists( 'mu_jetpack_search_get_home_url' ) ) {
     function mu_jetpack_search_get_home_url() {
         // Host actual sin puerto ni www
-        $host = preg_replace( '/:\d+$/', '', trim( $_SERVER['HTTP_HOST'] ?? '' ) );
-        $host = str_replace( 'www.', '', $host );
+        $host = muyu_normalize_host();
 
         if ( empty( $host ) ) {
             return home_url();
@@ -152,8 +151,7 @@ if ( ! function_exists( 'mu_jetpack_search_enqueue_assets' ) ) {
         wp_enqueue_script( 'mu-jetpack-search-js', $uri . '/js/jetpack-search.js', [], $ver, true );
 
         if ( wp_script_is( 'mu-jetpack-search-js', 'enqueued' ) ) {
-            $host = preg_replace( '/:\d+$/', '', trim( $_SERVER['HTTP_HOST'] ?? '' ) );
-            $host = str_replace( 'www.', '', $host );
+            $host = muyu_normalize_host();
 
             $current_country = function_exists( 'muyu_get_current_country_from_subdomain' )
                 ? muyu_get_current_country_from_subdomain()

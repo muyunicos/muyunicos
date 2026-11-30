@@ -46,7 +46,8 @@
  *      if ( muyu_is_country( [ 'AR' ] ) ) { ... }
  *    No se emite HTML de más y no depende de CSS.
  * 3. Elemento ya impreso por un plugin o por wp-admin, sin PHP disponible: usar
- *    la body class `mu-country-<xx>` que ya inyecta inc/geo.php (línea 864):
+ *    la body class `mu-country-<xx>` que ya inyecta inc/geo.php
+ *    (mu_add_country_body_attribute):
  *      body:not(.mu-country-ar) .mi-elemento { display: none; }
  *    Precedente vigente: css/components/global-ui.css (precios de Jetpack Search).
  *
@@ -73,6 +74,9 @@ if ( ! defined( 'ABSPATH' ) ) exit;
 if ( ! function_exists( 'muyu_get_current_country' ) ) {
     /**
      * País del request actual, según el host (fuente única: inc/geo.php).
+     *
+     * Alias de muyu_get_current_country_from_subdomain(): el código de país lo
+     * resuelve el subdominio; esta función sólo lo expone en mayúsculas.
      *
      * @return string Código ISO-3166 alpha-2 en mayúsculas ('AR' en el dominio
      *                principal; 'MX', 'CO', … en subdominios).
@@ -101,6 +105,10 @@ if ( ! function_exists( 'muyu_get_current_host' ) ) {
      * @return string Host actual, o '' si no se pudo determinar.
      */
     function muyu_get_current_host(): string {
+        if ( function_exists( 'muyu_normalize_host' ) ) {
+            return (string) muyu_normalize_host();
+        }
+
         $host = preg_replace( '/:\d+$/', '', trim( (string) ( $_SERVER['HTTP_HOST'] ?? '' ) ) );
 
         return strtolower( str_replace( 'www.', '', (string) $host ) );
@@ -335,11 +343,11 @@ if ( ! function_exists( 'muyu_get_country_scope_redirect_url' ) ) {
     /**
      * Destino del 302 para un país que no publica la ruta.
      *
-     * Reutiliza los mismos helpers que execute_redirect() de
-     * inc/digital-restriction.php (línea 1016): muyu_country_language_prefix() para
-     * el idioma del país y muyu_clean_uri(), que no duplica un prefijo ya presente
+     * El armado de la URL lo hace muyu_country_url() (inc/geo.php): aplica el
+     * prefijo de idioma del país (muyu_country_language_prefix) sin duplicarlo
      * —importante porque wpLingua puede haber reescrito el permalink de la tienda
-     * con el prefijo.
+     * con el prefijo— y normaliza la query. Es el mismo helper que usan el
+     * selector de país, el hreflang y execute_redirect() de digital-restriction.
      *
      * El host se fija al del request actual a propósito: el comprador no debe salir
      * del subdominio que está navegando (con precios en otra moneda y sin envíos),
@@ -366,7 +374,7 @@ if ( ! function_exists( 'muyu_get_country_scope_redirect_url' ) ) {
         $parts = wp_parse_url( $target );
         $host  = muyu_get_current_host();
         $path  = (string) ( $parts['path'] ?? '/' );
-        $query = isset( $parts['query'] ) ? '?' . $parts['query'] : '';
+        $query = isset( $parts['query'] ) ? (string) $parts['query'] : '';
 
         if ( '' === $host ) {
             $host = (string) ( $parts['host'] ?? muyu_get_main_domain() );
@@ -376,11 +384,7 @@ if ( ! function_exists( 'muyu_get_country_scope_redirect_url' ) ) {
             ? (string) muyu_country_language_prefix( muyu_get_current_country() )
             : '';
 
-        if ( '' !== $prefix && function_exists( 'muyu_clean_uri' ) ) {
-            $path = muyu_clean_uri( $prefix, $path );
-        }
-
-        return 'https://' . $host . $path . $query;
+        return muyu_country_url( $host, $prefix, $path, $query );
     }
 }
 
@@ -400,7 +404,7 @@ if ( ! function_exists( 'mu_country_scope_guard' ) ) {
      * @return void
      */
     function mu_country_scope_guard(): void {
-        if ( is_admin() || wp_doing_ajax() || wp_doing_cron() || is_feed() ) {
+        if ( function_exists( 'mu_is_technical_request' ) && mu_is_technical_request() ) {
             return;
         }
         if ( defined( 'REST_REQUEST' ) && REST_REQUEST ) {

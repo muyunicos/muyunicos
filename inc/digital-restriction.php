@@ -147,10 +147,9 @@ if ( ! class_exists( 'MUYU_Digital_Restriction_System' ) ) {
                 return $restricted;
             }
 
-            $host = sanitize_text_field( wp_unslash( $_SERVER['HTTP_HOST'] ?? '' ) );
-            $host = preg_replace( '/:\d+$/', '', $host );
+            $host = function_exists( 'muyu_normalize_host' ) ? muyu_normalize_host() : '';
             $main_domain = function_exists( 'muyu_get_main_domain' ) ? muyu_get_main_domain() : 'muyunicos.com';
-            $restricted = ( '' !== $host ) && ( $main_domain !== str_replace( 'www.', '', $host ) );
+            $restricted = ( '' !== $host ) && ( $main_domain !== $host );
             return $restricted;
         }
 
@@ -1029,22 +1028,20 @@ if ( ! class_exists( 'MUYU_Digital_Restriction_System' ) ) {
             // strtoupper(substr(...)). La función de geo.php maneja puertos,
             // www. y el dominio principal correctamente.
             //
-            // El prefijo se aplica con muyu_clean_uri() —el mismo helper que ya
-            // usa el selector de país (geo.php:629 y :707)— en lugar de una
-            // función insertar_prefijo_idioma() que nunca existió en este repo
-            // y dejaba este bloque como código muerto.
-            if ( function_exists( 'muyu_country_language_prefix' ) && function_exists( 'muyu_clean_uri' ) ) {
+            // El armado de la URL lo hace muyu_country_url() (geo.php): aplica el
+            // prefijo de idioma sin duplicarlo (muyu_clean_uri es idempotente) y
+            // normaliza la query, igual que el selector de país y el hreflang.
+            if ( function_exists( 'muyu_country_url' ) ) {
                 $country = function_exists( 'muyu_get_current_country_from_subdomain' )
                     ? muyu_get_current_country_from_subdomain()
                     : 'AR';
-                $prefix = muyu_country_language_prefix( $country );
-                if ( $prefix ) {
-                    $parts = wp_parse_url( $target_url );
-                    if ( ! empty( $parts['host'] ) ) {
-                        $path  = muyu_clean_uri( $prefix, $parts['path'] ?? '/' );
-                        $query = isset( $parts['query'] ) ? '?' . $parts['query'] : '';
-                        $target_url = ( $parts['scheme'] ?? 'https' ) . '://' . $parts['host'] . $path . $query;
-                    }
+                $prefix = function_exists( 'muyu_country_language_prefix' )
+                    ? muyu_country_language_prefix( $country )
+                    : '';
+                $parts = wp_parse_url( $target_url );
+                if ( ! empty( $parts['host'] ) ) {
+                    $scheme     = (string) ( $parts['scheme'] ?? 'https' );
+                    $target_url = muyu_country_url( $parts['host'], $prefix, $target_url, '', $scheme );
                 }
             }
             

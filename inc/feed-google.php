@@ -78,11 +78,11 @@ if ( ! function_exists( 'mu_feed_google_decimals' ) ) {
 	 * @param string $country Código de país.
 	 * @return int
 	 */
-	function mu_feed_google_decimals( $country ) {
-		return function_exists( 'muyu_price_decimals_for_country' )
-			? muyu_price_decimals_for_country( $country )
-			: ( in_array( $country, array( 'AR', 'CL', 'CO' ), true ) ? 0 : 2 );
-	}
+function mu_feed_google_decimals( $country ) {
+        return function_exists( 'muyu_price_decimals_for_country' )
+            ? muyu_price_decimals_for_country( $country )
+            : 2;
+    }
 }
 
 if ( ! function_exists( 'mu_feed_google_price' ) ) {
@@ -175,8 +175,15 @@ if ( ! function_exists( 'mu_feed_google_link' ) ) {
 			return '';
 		}
 
-		$host = isset( $data['host'] ) ? $data['host'] : ( isset( $_SERVER['HTTP_HOST'] ) ? $_SERVER['HTTP_HOST'] : '' );
-		$link = preg_replace( '#^https?://[^/]+#', 'https://' . $host, $permalink );
+		$host   = isset( $data['host'] ) ? $data['host'] : ( isset( $_SERVER['HTTP_HOST'] ) ? $_SERVER['HTTP_HOST'] : '' );
+		$prefix = function_exists( 'muyu_country_language_prefix' ) ? muyu_country_language_prefix( $country ) : '';
+		// Link canonico por pais: muyu_country_url anade el prefijo de idioma
+		// (/pt para BR, /en para US) y preserva la query, de modo que el enlace
+		// del feed coincide con la canonica del producto. Sin el helper se mantiene
+		// el cambio de host anterior.
+		$link = function_exists( 'muyu_country_url' )
+			? muyu_country_url( $host, $prefix, $permalink )
+			: preg_replace( '#^https?://[^/]+#', 'https://' . $host, $permalink );
 		$sep  = ( false !== strpos( $link, '?' ) ) ? '&' : '?';
 
 		return $link . $sep . 'wcpbc-manual-country=' . rawurlencode( $country );

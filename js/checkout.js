@@ -119,8 +119,10 @@ jQuery(document).ready(function ($) {
         // Construir path actual (pathname + search)
         var path = window.location.pathname + window.location.search;
 
-        // Agregar prefijo de idioma si corresponde (BR→/pt, US→/en)
-        if (country.prefix && path.indexOf(country.prefix) !== 0) {
+        // Agregar prefijo de idioma si corresponde (BR→/pt, US→/en).
+        // La raíz ('/' o '') no se prefija: /pt/ duplicaría la home del subdominio.
+        var isRoot = (path === '' || path === '/');
+        if (!isRoot && country.prefix && path.indexOf(country.prefix) !== 0) {
             path = country.prefix + path;
         }
 

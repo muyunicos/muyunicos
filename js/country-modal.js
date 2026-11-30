@@ -1,216 +1,212 @@
 /* ============================================
-   COUNTRY MODAL - JavaScript Controller
-   Versión: 3.0.0 (Performance optimizations)
-   Maneja la lógica de interacción del modal con caching
+   COUNTRY MODAL - Controlador config-driven
+   El HTML cacheado es agnostico: este JS pide el
+   pais por IP a un endpoint y decide si inyecta
+   el modal. Cache-safe (no depende de IP server-side).
    ============================================ */
 
-(function() {
+(function () {
     'use strict';
-    
-    // Variables del DOM
-    var closeBtn = null;
-    var stayBtn = null;
+
+    var CFG = (typeof window !== 'undefined' && window.muGeoData) ? window.muGeoData : null;
+
+    var IP_CACHE_KEY = 'muyu_ip_country';
+    var IP_CACHE_DURATION = 24 * 60 * 60 * 1000;
+
     var overlay = null;
-    var currentDomain = '';
-    
-    // Constants
-    var GEO_CACHE_KEY = 'muyu_geo_cache';
-    var GEO_CACHE_DURATION = 24 * 60 * 60 * 1000; // 24 hours in milliseconds
-    
-    /**
-     * Verifica si el usuario ya guardó su preferencia
-     */
-    function hasSavedPreference() {
-        if (!currentDomain) {
-            return false;
-        }
-        
-        var cookies = document.cookie.split(';');
+
+    function getStayCookie() {
+        var name = (CFG && CFG.stayCookie ? CFG.stayCookie : 'muyu_stay_here') + '=';
+        var cookies = document.cookie ? document.cookie.split(';') : [];
         for (var i = 0; i < cookies.length; i++) {
-            var cookie = cookies[i].trim();
-            if (cookie.indexOf('muyu_stay_here=') === 0) {
-                var savedDomain = decodeURIComponent(cookie.substring('muyu_stay_here='.length));
-                return savedDomain === currentDomain;
+            var c = cookies[i].trim();
+            if (c.indexOf(name) === 0) {
+                return decodeURIComponent(c.substring(name.length));
             }
-        }
-        return false;
-    }
-    
-    /**
-     * Obtiene geolocalización desde localStorage con caché de 24+ horas
-     */
-    function getCachedGeolocation() {
-        try {
-            var cached = localStorage.getItem(GEO_CACHE_KEY);
-            if (cached) {
-                var data = JSON.parse(cached);
-                var now = Date.now();
-                
-                // Verificar si el caché aún es válido (24+ horas)
-                if (now - data.timestamp < GEO_CACHE_DURATION) {
-                    return data.country;
-                } else {
-                    // Caché expirado, limpiar
-                    localStorage.removeItem(GEO_CACHE_KEY);
-                }
-            }
-        } catch (e) {
-            // localStorage no disponible o error
-            console.warn('Error accessing localStorage:', e);
         }
         return null;
     }
-    
-    /**
-     * Guarda geolocalización en localStorage
-     */
-    function cacheGeolocation(countryCode) {
+
+    function getCachedIpCountry() {
         try {
-            var data = {
-                country: countryCode,
-                timestamp: Date.now()
-            };
-            localStorage.setItem(GEO_CACHE_KEY, JSON.stringify(data));
-        } catch (e) {
-            console.warn('Error saving to localStorage:', e);
-        }
-    }
-    
-    /**
-     * Refresca geolocalización vía AJAX (para usuarios que viajan)
-     */
-    function refreshGeolocation() {
-        if (typeof muGeoData === 'undefined' || !muGeoData.ajaxUrl) {
-            return;
-        }
-        
-        var xhr = new XMLHttpRequest();
-        xhr.open('POST', muGeoData.ajaxUrl, true);
-        xhr.setRequestHeader('Content-Type', 'application/x-www-form-urlencoded');
-        
-        xhr.onload = function() {
-            if (xhr.status === 200) {
-                try {
-                    var response = JSON.parse(xhr.responseText);
-                    if (response.success && response.data.country) {
-                        cacheGeolocation(response.data.country);
-                        // Recargar página para aplicar nueva geolocalización
-                        window.location.reload();
-                    }
-                } catch (e) {
-                    console.warn('Error parsing geolocation response:', e);
-                }
+            var raw = localStorage.getItem(IP_CACHE_KEY);
+            if (!raw) { return null; }
+            var data = JSON.parse(raw);
+            if (Date.now() - data.timestamp < IP_CACHE_DURATION) {
+                return data.country;
             }
-        };
-        
-        xhr.send('action=' + muGeoData.refreshEndpoint + '&nonce=' + muGeoData.nonce);
+            localStorage.removeItem(IP_CACHE_KEY);
+        } catch (e) { /* localStorage no disponible */ }
+        return null;
     }
-    
-    /**
-     * Inicializa el modal y sus event listeners
-     */
-    function init() {
-        // Obtener referencias del DOM
-        closeBtn = document.getElementById('muyu-country-close');
-        stayBtn = document.getElementById('muyu-country-stay');
-        overlay = document.getElementById('muyu-country-modal-overlay');
-        
-        // Validar que los elementos existen
-        if (!overlay) {
-            return; // Modal no presente en esta página
-        }
-        
-        // Obtener dominio actual del atributo data
-        currentDomain = overlay.getAttribute('data-current-domain') || '';
-        
-        // Verificar si el usuario ya guardó su preferencia
-        if (hasSavedPreference()) {
-            return; // No mostrar modal si ya eligió quedarse
-        }
-        
-        // Event listener: Botón Cerrar
+
+    function cacheIpCountry(country) {
+        try {
+            localStorage.setItem(IP_CACHE_KEY, JSON.stringify({
+                country: country,
+                timestamp: Date.now()
+            }));
+        } catch (e) { /* noop */ }
+    }
+
+    function fetchIpCountry(cb) {
+        if (!CFG || !CFG.ajaxUrl) { cb(null); return; }
+
+        var body = 'action=' + encodeURIComponent(CFG.ipEndpoint || 'mu_ip_country') +
+                   '&nonce=' + encodeURIComponent(CFG.nonce || '');
+
+        var xhr = new XMLHttpRequest();
+        xhr.open('POST', CFG.ajaxUrl, true);
+        xhr.setRequestHeader('Content-Type', 'application/x-www-form-urlencoded');
+        xhr.onload = function () {
+            if (xhr.status !== 200) { cb(null); return; }
+            try {
+                var res = JSON.parse(xhr.responseText);
+                if (res && res.success && res.data && res.data.country) {
+                    cacheIpCountry(res.data.country);
+                    cb(res.data.country);
+                    return;
+                }
+            } catch (e) { /* respuesta invalida */ }
+            cb(null);
+        };
+        xhr.onerror = function () { cb(null); };
+        xhr.send(body);
+    }
+
+    function buildModal(code, target) {
+        var i18n = (CFG && CFG.i18n) ? CFG.i18n : {};
+        var question = (i18n.question || 'Do you want to shop from %s?')
+            .replace('%s', target.name);
+
+        var el = document.createElement('div');
+        el.id = 'muyu-country-modal-overlay';
+        el.className = 'mu-modal-overlay';
+        el.setAttribute('role', 'dialog');
+        el.setAttribute('aria-modal', 'true');
+        el.setAttribute('aria-labelledby', 'mu-modal-title');
+        el.setAttribute('aria-describedby', 'mu-modal-subtitle');
+        el.setAttribute('data-current-domain', CFG.currentHost || '');
+
+        el.innerHTML =
+            '<div id="muyu-country-modal" class="mu-modal-container">' +
+                '<div class="mu-modal-content">' +
+                    '<button id="muyu-country-close" class="mu-modal-close" type="button" aria-label="Cerrar">' +
+                        '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
+                            '<line x1="18" y1="6" x2="6" y2="18"></line>' +
+                            '<line x1="6" y1="6" x2="18" y2="18"></line>' +
+                        '</svg>' +
+                    '</button>' +
+                    '<div class="mu-modal-header">' +
+                        '<h2 id="mu-modal-title"></h2>' +
+                        '<p class="mu-modal-subtitle" id="mu-modal-subtitle">' +
+                            '<span class="mu-modal-question"></span>' +
+                            '<img alt="" />' +
+                        '</p>' +
+                    '</div>' +
+                    '<div>' +
+                        '<a rel="nofollow" class="muyu-country-btn" href="' + target.url + '"></a>' +
+                    '</div>' +
+                    '<button id="muyu-country-stay" class="muyu-country-stay-btn" type="button"></button>' +
+                '</div>' +
+            '</div>';
+
+        el.querySelector('#mu-modal-title').textContent = i18n.title || 'Hi!';
+        el.querySelector('.mu-modal-question').textContent = question;
+        var img = el.querySelector('.mu-modal-subtitle img');
+        img.src = 'https://flagcdn.com/w40/' + target.flag + '.png';
+        img.alt = target.name;
+        el.querySelector('.muyu-country-btn').textContent = 'Ir a Muy\u00fanicos ' + target.name;
+        el.querySelector('#muyu-country-stay').textContent = i18n.stay || 'Stay on this site';
+
+        return el;
+    }
+
+    function hideModal() {
+        if (!overlay) { return; }
+        overlay.classList.remove('is-visible');
+        var toRemove = overlay;
+        overlay = null;
+        window.setTimeout(function () {
+            if (toRemove && toRemove.parentNode) {
+                toRemove.parentNode.removeChild(toRemove);
+            }
+        }, 300);
+    }
+
+    function savePreference() {
+        if (!CFG || !CFG.currentHost) { return; }
+        var d = new Date();
+        d.setFullYear(d.getFullYear() + 1);
+        document.cookie = (CFG.stayCookie || 'muyu_stay_here') + '=' +
+            encodeURIComponent(CFG.currentHost) +
+            ';path=/;domain=.muyunicos.com;expires=' + d.toUTCString() + ';SameSite=Lax';
+    }
+
+    function bindEvents() {
+        var closeBtn = document.getElementById('muyu-country-close');
+        var stayBtn = document.getElementById('muyu-country-stay');
+
         if (closeBtn) {
-            closeBtn.addEventListener('click', function(e) {
+            closeBtn.addEventListener('click', function (e) {
                 e.preventDefault();
                 hideModal();
             });
         }
-        
-        // Event listener: Botón "Quedarme aquí"
+
         if (stayBtn) {
-            stayBtn.addEventListener('click', function(e) {
+            stayBtn.addEventListener('click', function (e) {
                 e.preventDefault();
                 savePreference();
                 hideModal();
             });
         }
-        
-        // Event listener: Click fuera del modal (en el overlay)
-        overlay.addEventListener('click', function(e) {
-            if (e.target === overlay) {
-                hideModal();
-            }
+
+        overlay.addEventListener('click', function (e) {
+            if (e.target === overlay) { hideModal(); }
         });
-        
-        // Event listener: Tecla ESC para cerrar
-        document.addEventListener('keydown', function(e) {
+
+        document.addEventListener('keydown', function (e) {
             if (e.key === 'Escape' && overlay && overlay.classList.contains('is-visible')) {
                 hideModal();
             }
         });
-        
-        // Mostrar modal automáticamente
-        showModal();
     }
-    
-    /**
-     * Muestra el modal con animación
-     */
-    function showModal() {
-        if (overlay) {
-            void overlay.offsetWidth;
-            overlay.classList.add('is-visible');
-        }
+
+    function maybeShow(country) {
+        if (!CFG || !CFG.currentHost || !country || !CFG.countries) { return; }
+        if (getStayCookie() === CFG.currentHost) { return; }
+
+        var code = String(country).toUpperCase();
+        var target = CFG.countries[code];
+        if (!target || target.host === CFG.currentHost) { return; }
+
+        overlay = buildModal(code, target);
+        document.body.appendChild(overlay);
+        bindEvents();
+
+        void overlay.offsetWidth;
+        overlay.classList.add('is-visible');
     }
-    
-    /**
-     * Oculta el modal
-     */
-    function hideModal() {
-        if (overlay) {
-            overlay.classList.remove('is-visible');
-        }
-    }
-    
-    /**
-     * Guarda la preferencia del usuario en una cookie
-     * Cookie dura 1 año y aplica a todo el dominio principal
-     */
-    function savePreference() {
-        if (!currentDomain) {
+
+    function init() {
+        if (!CFG) { return; }
+        if (getStayCookie() === CFG.currentHost) { return; }
+
+        var cached = getCachedIpCountry();
+        if (cached) {
+            maybeShow(cached);
             return;
         }
-        
-        var domain = '.muyunicos.com';
-        var d = new Date();
-        d.setFullYear(d.getFullYear() + 1);
-        
-        var cookieString = 'muyu_stay_here=' + encodeURIComponent(currentDomain) +
-                          ';path=/;domain=' + domain +
-                          ';expires=' + d.toUTCString() +
-                          ';SameSite=Lax';
-        
-        document.cookie = cookieString;
+
+        fetchIpCountry(function (country) {
+            if (country) { maybeShow(country); }
+        });
     }
-    
-    // Exponer función de refresh globalmente para uso manual
-    window.muyuRefreshGeo = refreshGeolocation;
-    
-    // Inicialización con DOMContentLoaded guard
+
     if (document.readyState === 'loading') {
         document.addEventListener('DOMContentLoaded', init);
     } else {
         init();
     }
-    
 })();
