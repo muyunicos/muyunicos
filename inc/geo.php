@@ -339,9 +339,15 @@ if ( ! function_exists( 'mu_i18n_pick' ) ) {
     }
 }
 
-if ( ! function_exists( 'muyu_country_modal_i18n' ) ) {
-    function muyu_country_modal_i18n( $lang ) {
-        $text = [
+if ( ! function_exists( 'muyu_country_modal_i18n_map' ) ) {
+    /**
+     * Mapa i18n completo del modal (es/pt/en). Cache-safe: es estatico, no depende
+     * del visitante. El JS elige el idioma segun el pais por IP (target.lang).
+     *
+     * @return array<string,array{title:string,question:string,stay:string}>
+     */
+    function muyu_country_modal_i18n_map() {
+        return [
             'pt' => [
                 'title'    => '¡Olá!',
                 'question' => 'Você deseja comprar do %s?',
@@ -358,8 +364,12 @@ if ( ! function_exists( 'muyu_country_modal_i18n' ) ) {
                 'stay'     => 'Quedarme en este sitio',
             ],
         ];
+    }
+}
 
-        return mu_i18n_pick( $text, $lang );
+if ( ! function_exists( 'muyu_country_modal_i18n' ) ) {
+    function muyu_country_modal_i18n( $lang ) {
+        return mu_i18n_pick( muyu_country_modal_i18n_map(), $lang );
     }
 }
 
@@ -426,12 +436,18 @@ if ( ! function_exists( 'muyu_get_ip_country' ) ) {
 
 /**
  * Endpoint AJAX de solo lectura: devuelve el pais por IP para el JS del modal.
- * No borra cookies/transients (a diferencia de la vieja muyu_refresh_geolocation):
- * es una lectura ligera, cacheada server-side en transient propio.
+ *
+ * Es una lectura ligera, cacheada server-side en transient propio (muyu_get_ip_country).
+ * NO usa nonce: el config `muGeoData` se hornea en el HTML que LiteSpeed cachea, y un
+ * nonce expiraria (~12h) rompiendo el modal en paginas cacheadas. Al ser solo lectura
+ * (pais del propio visitante, sin mutar estado ni exponer datos de terceros) no lo
+ * necesita. Guarda anti-bot para no hacer geolocalizacion a rastreadores.
  */
 if ( ! function_exists( 'mu_ip_country_endpoint' ) ) {
     function mu_ip_country_endpoint() {
-        check_ajax_referer( 'mu-geo-refresh', 'nonce' );
+        if ( function_exists( 'mu_is_bot' ) && mu_is_bot() ) {
+            wp_send_json_error( [ 'message' => 'bot' ] );
+        }
 
         $country = muyu_get_ip_country();
         if ( empty( $country ) ) {
@@ -728,7 +744,8 @@ if ( ! function_exists( 'mu_is_technical_request' ) ) {
  *
  * El HTML cacheado por LiteSpeed es agnostico (sin logica de IP server-side); la
  * decision de mostrar el modal la toma country-modal.js por IP. La config
- * `muGeoData` depende solo de host+path (cache por subdominio), nunca de la IP.
+ * `muGeoData` depende solo de host+path (cache por subdominio) e incluye el mapa
+ * i18n completo (estatico, por pais): nunca datos del visitante ni nonce.
  */
 if ( ! function_exists( 'mu_country_modal_enqueue' ) ) {
     function mu_country_modal_enqueue() {
@@ -761,21 +778,18 @@ if ( ! function_exists( 'mu_country_modal_enqueue' ) ) {
             $countries_map[ $code ] = [
                 'name' => $data['name'],
                 'flag' => $data['flag'],
+                'lang' => $data['lang'],
                 'host' => muyu_normalize_host( $data['host'] ),
                 'url'  => 'https://' . rtrim( $data['host'], '/' ) . $target_path . $request_qs,
             ];
         }
 
-        $lang       = muyu_get_current_language();
-        $modal_text = muyu_country_modal_i18n( $lang );
-
         wp_localize_script( 'mu-country-modal-js', 'muGeoData', [
             'currentHost' => $current_host,
             'countries'   => $countries_map,
-            'i18n'        => $modal_text,
+            'i18n'        => muyu_country_modal_i18n_map(),
             'stayCookie'  => 'muyu_stay_here',
             'ajaxUrl'     => admin_url( 'admin-ajax.php' ),
-            'nonce'       => wp_create_nonce( 'mu-geo-refresh' ),
             'ipEndpoint'  => 'mu_ip_country',
         ] );
     }

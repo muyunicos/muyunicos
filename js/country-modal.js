@@ -52,8 +52,7 @@
     function fetchIpCountry(cb) {
         if (!CFG || !CFG.ajaxUrl) { cb(null); return; }
 
-        var body = 'action=' + encodeURIComponent(CFG.ipEndpoint || 'mu_ip_country') +
-                   '&nonce=' + encodeURIComponent(CFG.nonce || '');
+        var body = 'action=' + encodeURIComponent(CFG.ipEndpoint || 'mu_ip_country');
 
         var xhr = new XMLHttpRequest();
         xhr.open('POST', CFG.ajaxUrl, true);
@@ -75,7 +74,8 @@
     }
 
     function buildModal(code, target) {
-        var i18n = (CFG && CFG.i18n) ? CFG.i18n : {};
+        var all = (CFG && CFG.i18n) ? CFG.i18n : {};
+        var i18n = all[target.lang] || all.es || {};
         var question = (i18n.question || 'Do you want to shop from %s?')
             .replace('%s', target.name);
 
@@ -150,6 +150,7 @@
         if (closeBtn) {
             closeBtn.addEventListener('click', function (e) {
                 e.preventDefault();
+                savePreference();
                 hideModal();
             });
         }
@@ -163,11 +164,15 @@
         }
 
         overlay.addEventListener('click', function (e) {
-            if (e.target === overlay) { hideModal(); }
+            if (e.target === overlay) {
+                savePreference();
+                hideModal();
+            }
         });
 
         document.addEventListener('keydown', function (e) {
             if (e.key === 'Escape' && overlay && overlay.classList.contains('is-visible')) {
+                savePreference();
                 hideModal();
             }
         });
