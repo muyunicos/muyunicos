@@ -19,6 +19,12 @@
     color: var(--primario);
 }
 
+/* Se usa la paginación .woocommerce-pagination (que shop.js intercepta);
+   se oculta la paginación genérica de GeneratePress. */
+.paging-navigation {
+    display: none;
+}
+
 /* Resultados no-producto (blog/paginas): alineados con las tarjetas */
 .woocommerce ul.products li.product.mu-search-card--post {
     display: flex;

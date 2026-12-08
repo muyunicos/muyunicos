@@ -30,12 +30,22 @@ if ( 'product' === get_post_type() && function_exists( 'wc_get_product' ) ) {
 					'loading' => 'lazy',
 				] ); ?>
 				<h2 class="woocommerce-loop-product__title"><?php the_title(); ?></h2>
-				<?php echo $product->get_price_html(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- markup de Woo. ?>
+				<span class="price"><?php echo $product->get_price_html(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- markup de Woo. ?></span>
 			</a>
 			<?php
-			if ( function_exists( 'woocommerce_template_loop_add_to_cart_link' ) ) {
-				woocommerce_template_loop_add_to_cart_link();
+			$mu_add_link  = add_query_arg( 'add-to-cart', $product->get_id(), get_permalink() );
+			$mu_add_class = 'button product_type_simple add_to_cart_button ajax_add_to_cart';
+			if ( ! $product->is_purchasable() || ! $product->is_in_stock() ) {
+				$mu_add_class .= ' disabled';
 			}
+			$mu_button = sprintf(
+				'<a href="%1$s" data-quantity="1" class="%2$s" data-product_id="%3$d" rel="nofollow">%4$s</a>',
+				esc_url( $mu_add_link ),
+				esc_attr( $mu_add_class ),
+				(int) $product->get_id(),
+				esc_html__( 'Añadir al carrito', 'woocommerce' )
+			);
+			echo apply_filters( 'woocommerce_loop_add_to_cart_link', $mu_button, $product ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- filtro de Woo.
 			?>
 		</li>
 		<?php

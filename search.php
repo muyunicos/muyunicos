@@ -33,7 +33,28 @@ get_header(); ?>
 							endwhile;
 							?>
 						</ul>
-						<?php woocommerce_pagination(); ?>
+						<?php
+						// Paginación manual: woocommerce_pagination() no imprime
+						// fuera de is_woocommerce(). Se emite el mismo contrato
+						// (.woocommerce-pagination a.next/a.prev) que consume shop.js.
+						global $wp_query;
+						$mu_links = paginate_links(
+							[
+								'base'      => str_replace( 999999999, '%#%', esc_url( get_pagenum_link( 999999999 ) ) ),
+								'format'    => '',
+								'current'   => max( 1, (int) get_query_var( 'paged' ) ),
+								'total'     => (int) $wp_query->max_num_pages,
+								'prev_text' => '← Anterior',
+								'next_text' => 'Siguiente →',
+								'type'      => 'list',
+								'end_size'  => 3,
+								'mid_size'  => 3,
+							]
+						);
+						if ( $mu_links ) {
+							echo '<nav class="woocommerce-pagination" aria-label="Paginación de resultados">' . $mu_links . '</nav>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- paginate_links escapado.
+						}
+						?>
 					</div>
 					<?php
 					do_action( 'generate_after_loop', 'search' );
