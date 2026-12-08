@@ -70,6 +70,27 @@ function mu_enqueue_assets() {
         wp_enqueue_script( 'mu-navigation-chips-js', "$uri/js/navigation-chips.js", [], $ver, true );
     }
 
+    // Resultados de búsqueda: reutiliza grid/tarjetas e infinite scroll de la tienda
+    if ( is_search() && mu_is_woocommerce_active() ) {
+        wp_enqueue_style( 'mu-shop', "$uri/css/shop.css", [ 'mu-base' ], $ver );
+        wp_enqueue_style( 'mu-search', "$uri/css/search.css", [ 'mu-shop' ], $ver );
+        wp_enqueue_script( 'mu-shop-js', "$uri/js/shop.js", [], $ver, true );
+
+        // WooCommerce no encola estos scripts en is_search(); se declaran para el AJAX add-to-cart.
+        wp_enqueue_script( 'wc-add-to-cart' );
+        wp_enqueue_script( 'wc-cart-fragments' );
+        if ( wp_script_is( 'wc-add-to-cart', 'enqueued' ) && ! wp_script_is( 'wc-add-to-cart-js-extra', 'enqueued' ) ) {
+            wp_localize_script( 'wc-add-to-cart', 'wc_add_to_cart_params', [
+                'ajax_url'                => WC_AJAX::get_endpoint( 'add_to_cart' ),
+                'wc_ajax_url'             => WC_AJAX::get_endpoint( '%%endpoint%%' ),
+                'i18n_view_cart'          => __( 'Ver carrito', 'woocommerce' ),
+                'cart_url'                => wc_get_cart_url(),
+                'is_cart'                 => false,
+                'cart_redirect_after_add' => get_option( 'woocommerce_cart_redirect_after_add' ),
+            ] );
+        }
+    }
+
     // Ficha de producto individual
     if ( mu_wc_is_product() ) {
         wp_enqueue_style( 'mu-product', "$uri/css/product.css", [ 'mu-base' ], $ver );
