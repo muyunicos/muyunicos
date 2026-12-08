@@ -2,10 +2,12 @@
 /**
  * Resultado individual del loop de búsqueda.
  *
- * Reutiliza la tarjeta de tienda (woocommerce/content-product.php) para los
- * productos, de modo que hereda grid, badges, promos, precio y botón AJAX de
- * `css/shop.css` + `js/shop.js`. Los resultados no-producto (blog/páginas) se
- * renderizan como tarjeta simple sin precio ni carrito.
+ * Tarjeta nativa de tienda (mismas clases que woocommerce/content-product.php)
+ * para heredar grid, badges, promos, precio y botón AJAX de `css/shop.css` +
+ * `js/shop.js`. Se renderiza el markup inline (sin incluir la plantilla de Woo
+ * ni wc_setup_product_data()/wc_reset_post_data(), que corrompen el loop y
+ * provocan un error fatal en la segunda iteración). Los resultados no-producto
+ * (blog/páginas) se muestran como tarjeta simple sin precio ni carrito.
  *
  * @package GeneratePress_Child
  */
@@ -14,11 +16,31 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-if ( 'product' === get_post_type() && function_exists( 'wc_get_template_part' ) ) {
-	wc_setup_product_data( get_post() );
-	wc_get_template_part( 'content', 'product' );
-	wc_reset_post_data();
-	return;
+global $product;
+
+if ( 'product' === get_post_type() && function_exists( 'wc_get_product' ) ) {
+	$product = wc_get_product( get_the_ID() );
+
+	if ( $product && $product->is_visible() ) {
+		?>
+		<li <?php wc_product_class( 'product', $product ); ?>>
+			<a href="<?php the_permalink(); ?>" class="woocommerce-LoopProduct-link woocommerce-loop-product__link">
+				<?php echo $product->get_image( 'woocommerce_thumbnail', [ // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- markup de Woo.
+					'class'   => 'attachment-woocommerce_thumbnail size-woocommerce_thumbnail',
+					'loading' => 'lazy',
+				] ); ?>
+				<h2 class="woocommerce-loop-product__title"><?php the_title(); ?></h2>
+				<?php echo $product->get_price_html(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- markup de Woo. ?>
+			</a>
+			<?php
+			if ( function_exists( 'woocommerce_template_loop_add_to_cart_link' ) ) {
+				woocommerce_template_loop_add_to_cart_link();
+			}
+			?>
+		</li>
+		<?php
+		return;
+	}
 }
 ?>
 <li <?php post_class( 'product mu-search-card--post' ); ?>>
