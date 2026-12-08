@@ -40,6 +40,7 @@ if ( ! defined( 'ABSPATH' ) ) exit;
 if ( ! function_exists( 'mu_litespeed_nocache_404' ) ) {
     function mu_litespeed_nocache_404() {
         if ( is_404() ) {
+            do_action( 'litespeed_control_set_nocache', 'mu: 404 transitorio' );
             header( 'X-LiteSpeed-Cache-Control: no-cache' );
             header( 'Cache-Control: no-cache, no-store, must-revalidate, max-age=0' );
             // [Optimización anti-bots] Indica a buscadores e indexadores de IA
@@ -198,8 +199,11 @@ if ( ! function_exists( 'mu_litespeed_bot_404_fast_exit' ) ) {
             return;
         }
 
+        do_action( 'litespeed_control_set_nocache', 'mu: bot 404' );
+
         status_header( 404 );
         nocache_headers(); // Evita caché intermedia del navegador y de LiteSpeed.
+        header( 'X-LiteSpeed-Cache-Control: no-cache' ); // LiteSpeed no respeta Cache-Control: este header sí.
         header( 'X-Robots-Tag: noindex, nofollow' );
 
         // [Verificación] Cabecera de trazabilidad: con curl o DevTools
@@ -277,8 +281,11 @@ if ( ! function_exists( 'mu_litespeed_bot_tag_filter_redirect' ) ) {
         $host   = sanitize_text_field( wp_unslash( $_SERVER['HTTP_HOST'] ?? '' ) );
         $target = $scheme . '://' . $host . $path;
 
+        do_action( 'litespeed_control_set_nocache', 'mu: bot tag filter' );
+
         header( 'X-Robots-Tag: noindex, nofollow' );
         header( 'X-MU-Bot-TagFilter: redirect-canonical' );
+        header( 'X-LiteSpeed-Cache-Control: no-cache' ); // Un 301 por User-Agent jamás debe cachearse.
 
         wp_redirect( $target, 301 );
         exit;

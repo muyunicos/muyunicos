@@ -49,7 +49,7 @@ jQuery(document).ready(function ($) {
             return;
         }
         $phoneWrapper.addClass('hide-optional');
-        if (cleanDigits.length < 6) {
+        if (cleanDigits.length <= 6) {
             setVisualState('reset');
             $('#mu_wa_valid').val('0');
             return;

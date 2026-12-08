@@ -388,7 +388,13 @@ if ( ! function_exists( 'mu_validate_checkout' ) ) {
             wc_add_notice( __( 'Por favor, completa tu Nombre y Apellido.' ), 'error' );
         }
         if ( ! empty( $_POST['billing_phone'] ) ) {
-            if ( isset( $_POST['mu_wa_valid'] ) && $_POST['mu_wa_valid'] === '0' ) {
+            // Mismo criterio que mu_sanitize_posted_data(): un teléfono con 6
+            // dígitos o menos se considera vacío (p. ej. el prefijo "+54 " que
+            // deja autoPrefix() cuando el cliente no escribe WhatsApp). El
+            // campo es opcional; no debe bloquear el checkout en ese caso.
+            $phone_raw    = wp_unslash( $_POST['billing_phone'] );
+            $phone_digits = is_string( $phone_raw ) ? preg_replace( '/\D/', '', $phone_raw ) : '';
+            if ( strlen( $phone_digits ) > 6 && isset( $_POST['mu_wa_valid'] ) && $_POST['mu_wa_valid'] === '0' ) {
                 wc_add_notice( __( 'El número de WhatsApp parece incompleto o inválido.' ), 'error' );
             }
         }

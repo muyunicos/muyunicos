@@ -112,7 +112,9 @@ if ( ! function_exists( 'mu_core_set_cart_price' ) ) {
             return;
         }
         foreach ( $cart->get_cart() as $cart_item ) {
-            if ( isset( $cart_item['mu_core_info']['total_calculated'] ) ) {
+            if ( isset( $cart_item['mu_core_info']['total_calculated'] )
+                && isset( $cart_item['data'] ) && is_object( $cart_item['data'] )
+                && method_exists( $cart_item['data'], 'set_price' ) ) {
                 $cart_item['data']->set_price( floatval( $cart_item['mu_core_info']['total_calculated'] ) );
             }
         }
@@ -153,6 +155,10 @@ if ( ! function_exists( 'mu_core_save_order_meta' ) ) {
         if ( isset( $values['mu_core_info']['display_lines'] ) ) {
             $lines     = $values['mu_core_info']['display_lines'];
             $txt_parts = [];
+
+            if ( ! is_array( $lines ) ) {
+                return;
+            }
 
             foreach ( $lines as $line ) {
                 if ( is_string( $line ) ) {

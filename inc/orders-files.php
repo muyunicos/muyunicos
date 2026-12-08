@@ -263,7 +263,7 @@ add_action( 'woocommerce_email_order_details', function( $order, $sent_to_admin,
         // no leer la copia vieja cacheada en el objeto. Fail-safe: si algo
         // no existe, se sigue con el $item original.
         if ( is_object( $item ) && method_exists( $item, 'get_id' )
-            && function_exists( 'WC_Order_Factory' ) ) {
+            && class_exists( 'WC_Order_Factory' ) ) {
             $fresco = WC_Order_Factory::get_order_item( $item->get_id() );
             if ( $fresco ) { $item = $fresco; }
         }

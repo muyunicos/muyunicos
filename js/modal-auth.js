@@ -60,7 +60,10 @@
        ===================== */
     let state = {
         user: '',
-        isEmail: false
+        login: '',
+        isEmail: false,
+        nonce: (typeof muAuthData !== 'undefined' && muAuthData.nonce) ? muAuthData.nonce : '',
+        noncePromise: null
     };
 
     /* =====================
@@ -82,12 +85,40 @@
         },
         
         /**
+         * Obtiene un nonce fresco (el del HTML puede estar vencido por la cache).
+         * @returns {Promise}
+         */
+        fetchNonce: () => {
+            if (state.noncePromise) {
+                return state.noncePromise;
+            }
+
+            state.noncePromise = utils.wcAjax('mu_auth_nonce', {}, { withNonce: false })
+                .then(response => {
+                    if (response && response.data && response.data.nonce) {
+                        state.nonce = response.data.nonce;
+                    }
+                    return state.nonce;
+                })
+                .catch(() => {
+                    state.noncePromise = null;
+                    return state.nonce;
+                });
+
+            return state.noncePromise;
+        },
+
+        /**
          * Helper para llamadas WC-AJAX (más rápido que admin-ajax)
          * @param {string} action - Acción WC-AJAX (mu_check_user, mu_login_user, etc.)
          * @param {object} data - Datos a enviar
+         * @param {object} options - Opciones (withNonce: false para el endpoint de nonce)
          * @returns {Promise}
          */
-        wcAjax: (action, data) => {
+        wcAjax: (action, data, options) => {
+            const opts = options || {};
+            const withNonce = opts.withNonce !== false;
+
             // Verificar que muAuthData esté disponible (localizado en PHP)
             if (typeof muAuthData === 'undefined') {
                 console.error('muAuthData no está disponible');
@@ -95,27 +126,57 @@
                 err.userMessage = 'No se pudo inicializar el formulario. Recargá la página e intentá de nuevo.';
                 return Promise.reject(err);
             }
-            
-            // Construir URL reemplazando placeholder
-            const url = muAuthData.ajax_url.replace('%%endpoint%%', action);
-            
-            // Preparar form data
-            const formData = new URLSearchParams();
-            formData.append('nonce', muAuthData.nonce);
-            
-            for (const key in data) {
-                if (data.hasOwnProperty(key)) {
-                    formData.append(key, data[key]);
+
+            const send = () => {
+                // Construir URL reemplazando placeholder
+                const url = muAuthData.ajax_url.replace('%%endpoint%%', action);
+
+                // Preparar form data
+                const formData = new URLSearchParams();
+
+                if (withNonce) {
+                    formData.append('nonce', state.nonce || '');
                 }
+
+                for (const key in data) {
+                    if (data.hasOwnProperty(key)) {
+                        formData.append(key, data[key]);
+                    }
+                }
+
+                return fetch(url, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/x-www-form-urlencoded'
+                    },
+                    body: formData
+                }).then(response => {
+                    return response.text().then(text => {
+                        let json = null;
+
+                        try {
+                            json = JSON.parse(text);
+                        } catch (e) {
+                            json = null;
+                        }
+
+                        if (!response.ok || !json || typeof json !== 'object' || typeof json.success !== 'boolean') {
+                            const invalid = new Error('Respuesta inválida del servidor');
+                            invalid.userMessage = 'No pudimos conectar. Recargá la página e intentá de nuevo.';
+                            invalid.invalidResponse = true;
+                            throw invalid;
+                        }
+
+                        return json;
+                    });
+                });
+            };
+
+            if (!withNonce) {
+                return send();
             }
-            
-            return fetch(url, {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/x-www-form-urlencoded'
-                },
-                body: formData
-            }).then(response => response.json());
+
+            return utils.fetchNonce().then(send);
         }
     };
 
@@ -128,8 +189,9 @@
             void modal.offsetHeight;            // forzar reflow sin inline style
             modal.classList.add('is-visible');
             document.body.style.overflow = 'hidden';
-            document.body.style.overflow = 'hidden';
-            
+
+            utils.fetchNonce();
+
             // Auto-rellenar desde billing_email si existe (checkout)
             const billingEmail = document.getElementById('billing_email');
             if (billingEmail && billingEmail.value.trim()) {
@@ -176,40 +238,44 @@
        ===================== */
     const handleContinue = () => {
         const userInput = elements.inputs.user.value.trim();
-        
+
         if (!userInput) {
             utils.showMessage('Ingresá tu email o usuario', 'error');
             return;
         }
-        
+
         utils.hideMessage();
-        
+
         // Deshabilitar botón durante la petición
         elements.buttons.continue.disabled = true;
         elements.buttons.continue.textContent = '...';
-        
+
         // Guardar estado
         state.user = userInput;
         state.isEmail = utils.validateEmail(userInput);
-        
+
         // Llamada AJAX
         utils.wcAjax('mu_check_user', { user_input: userInput })
             .then(response => {
                 elements.buttons.continue.disabled = false;
                 elements.buttons.continue.textContent = 'Continuar';
-                
-                // Ocultar paso 1
-                elements.steps.initial.style.display = 'none';
-                
-                if (response.success && response.data.exists) {
-                    // Usuario existe -> Mostrar login
-                    elements.ui.userDisplay.textContent = response.data.display_name || userInput;
+
+                const data = response.data;
+                const exists = response.success === true && data && typeof data.exists === 'boolean' ? data.exists : null;
+
+                if (exists === true) {
+                    state.login = data.user_login || userInput;
+
+                    elements.steps.initial.style.display = 'none';
+                    elements.ui.userDisplay.textContent = data.display_name || userInput;
                     elements.steps.login.style.display = 'block';
                     setTimeout(() => elements.inputs.passwordLogin.focus(), 100);
-                } else {
-                    // Usuario no existe -> Mostrar registro
+                } else if (exists === false) {
+                    state.login = '';
+
+                    elements.steps.initial.style.display = 'none';
                     elements.steps.register.style.display = 'block';
-                    
+
                     // Si no es email, mostrar campo de email
                     if (!state.isEmail) {
                         elements.inputs.emailGroup.style.display = 'block';
@@ -220,11 +286,22 @@
                         elements.inputs.emailRegister.required = false;
                         setTimeout(() => elements.inputs.passwordRegister.focus(), 100);
                     }
+                } else {
+                    const message = data && data.message
+                        ? data.message
+                        : 'No pudimos verificar tu cuenta. Recargá la página e intentá de nuevo.';
+
+                    utils.showMessage(message, 'error');
                 }
             })
             .catch(error => {
                 elements.buttons.continue.disabled = false;
                 elements.buttons.continue.textContent = 'Continuar';
+
+                if (error.invalidResponse) {
+                    utils.fetchNonce();
+                }
+
                 utils.showMessage(error.userMessage || 'Error de conexión', 'error');
                 console.error('Error:', error);
             });
@@ -245,7 +322,7 @@
         elements.buttons.login.textContent = 'Ingresando...';
         
         utils.wcAjax('mu_login_user', {
-            user_login: state.user,
+            user_login: state.login || state.user,
             password: password
         })
         .then(response => {
@@ -255,12 +332,22 @@
             } else {
                 elements.buttons.login.disabled = false;
                 elements.buttons.login.textContent = 'Entrar';
-                utils.showMessage(response.data.message || 'Contraseña incorrecta', 'error');
+
+                const message = response.data && response.data.message
+                    ? response.data.message
+                    : 'Contraseña incorrecta';
+
+                utils.showMessage(message, 'error');
             }
         })
         .catch(error => {
             elements.buttons.login.disabled = false;
             elements.buttons.login.textContent = 'Entrar';
+
+            if (error.invalidResponse) {
+                utils.fetchNonce();
+            }
+
             utils.showMessage(error.userMessage || 'Error de conexión', 'error');
             console.error('Error:', error);
         });
@@ -301,12 +388,22 @@
             } else {
                 elements.buttons.register.disabled = false;
                 elements.buttons.register.textContent = 'Crear cuenta';
-                utils.showMessage(response.data.message || 'Error al crear cuenta', 'error');
+
+                const message = response.data && response.data.message
+                    ? response.data.message
+                    : 'Error al crear cuenta';
+
+                utils.showMessage(message, 'error');
             }
         })
         .catch(error => {
             elements.buttons.register.disabled = false;
             elements.buttons.register.textContent = 'Crear cuenta';
+
+            if (error.invalidResponse) {
+                utils.fetchNonce();
+            }
+
             utils.showMessage(error.userMessage || 'Error de conexión', 'error');
             console.error('Error:', error);
         });
@@ -332,14 +429,27 @@
                 elements.buttons.reset.textContent = 'Enviar enlace';
                 
                 if (response.success) {
-                    utils.showMessage(response.data.message, 'success');
+                    const message = response.data && response.data.message
+                        ? response.data.message
+                        : '¡Enviado!';
+
+                    utils.showMessage(message, 'success');
                 } else {
-                    utils.showMessage(response.data.message, 'error');
+                    const message = response.data && response.data.message
+                        ? response.data.message
+                        : 'Error al enviar correo.';
+
+                    utils.showMessage(message, 'error');
                 }
             })
             .catch(error => {
                 elements.buttons.reset.disabled = false;
                 elements.buttons.reset.textContent = 'Enviar enlace';
+
+                if (error.invalidResponse) {
+                    utils.fetchNonce();
+                }
+
                 utils.showMessage(error.userMessage || 'Error de conexión', 'error');
                 console.error('Error:', error);
             });

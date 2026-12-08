@@ -130,7 +130,9 @@ if ( ! function_exists( 'mu_flexible_price_apply' ) ) {
         if ( is_admin() && ! defined( 'DOING_AJAX' ) ) return;
 
         foreach ( $cart->get_cart() as $cart_item ) {
-            if ( isset( $cart_item['custom_price'] ) ) {
+            if ( isset( $cart_item['custom_price'] )
+                && isset( $cart_item['data'] ) && is_object( $cart_item['data'] )
+                && method_exists( $cart_item['data'], 'set_price' ) ) {
                 $cart_item['data']->set_price( floatval( $cart_item['custom_price'] ) );
             }
         }
@@ -183,6 +185,10 @@ if ( ! function_exists( 'mu_flexible_price_check_cart' ) ) {
 
         foreach ( WC()->cart->get_cart() as $cart_item ) {
             if ( ! mu_is_flexible_product( $cart_item['product_id'] ) ) continue;
+
+            if ( ! isset( $cart_item['data'] ) || ! is_object( $cart_item['data'] ) || ! method_exists( $cart_item['data'], 'get_name' ) ) {
+                continue;
+            }
 
             $price = isset( $cart_item['custom_price'] ) ? floatval( $cart_item['custom_price'] ) : 0;
 

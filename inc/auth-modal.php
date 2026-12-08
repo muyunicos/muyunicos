@@ -182,55 +182,164 @@ add_action( 'wp_footer', 'mu_auth_modal_html', 5 );
 // WC-AJAX HANDLERS
 // ============================================
 
-function mu_check_user_exists() {
-    check_ajax_referer( 'mu_auth_nonce', 'nonce' );
-    $input = sanitize_text_field( $_POST['user_input'] );
-    $user = is_email( $input ) ? get_user_by( 'email', $input ) : get_user_by( 'login', $input );
-    
-    if ( $user ) {
-        wp_send_json_success( [ 'exists' => true, 'display_name' => $user->display_name ] );
-    } else {
-        wp_send_json_success( [ 'exists' => false ] );
+if ( ! function_exists( 'mu_auth_find_user' ) ) {
+    /**
+     * Busca un usuario por email o login, tolerando las transformaciones que
+     * sanitize_user() aplica al crear la cuenta.
+     *
+     * @param string $input Texto crudo ingresado por el visitante.
+     * @return WP_User|false
+     */
+    function mu_auth_find_user( $input ) {
+        $input = trim( (string) $input );
+
+        if ( '' === $input ) {
+            return false;
+        }
+
+        $user = false;
+
+        if ( is_email( $input ) ) {
+            $user = get_user_by( 'email', $input );
+        }
+
+        if ( ! $user ) {
+            $user = get_user_by( 'login', $input );
+        }
+
+        if ( ! $user ) {
+            $candidates = array_unique( array(
+                sanitize_user( $input ),
+                sanitize_user( $input, true ),
+            ) );
+
+            foreach ( $candidates as $candidate ) {
+                if ( '' === $candidate || $candidate === $input ) {
+                    continue;
+                }
+
+                $user = get_user_by( 'login', $candidate );
+
+                if ( $user ) {
+                    break;
+                }
+            }
+        }
+
+        return $user ? $user : false;
     }
+}
+
+function mu_check_user_exists() {
+    if ( function_exists( 'mu_is_bot' ) && mu_is_bot() ) {
+        wp_send_json_error( [ 'message' => 'No disponible.' ] );
+    }
+
+    $input = isset( $_POST['user_input'] ) && is_string( $_POST['user_input'] )
+        ? sanitize_text_field( wp_unslash( $_POST['user_input'] ) )
+        : '';
+
+    if ( '' === trim( $input ) ) {
+        wp_send_json_error( [ 'message' => 'Ingresá tu email o usuario.' ] );
+    }
+
+    $user = mu_auth_find_user( $input );
+
+    if ( $user ) {
+        wp_send_json_success( [
+            'exists'       => true,
+            'display_name' => $user->display_name,
+            'user_login'   => $user->user_login,
+        ] );
+    }
+
+    wp_send_json_success( [ 'exists' => false ] );
 }
 add_action( 'wc_ajax_mu_check_user', 'mu_check_user_exists' );
 
+function mu_auth_nonce_endpoint() {
+    if ( function_exists( 'mu_is_bot' ) && mu_is_bot() ) {
+        wp_send_json_error( [ 'message' => 'No disponible.' ] );
+    }
+
+    wp_send_json_success( [ 'nonce' => wp_create_nonce( 'mu_auth_nonce' ) ] );
+}
+add_action( 'wc_ajax_mu_auth_nonce', 'mu_auth_nonce_endpoint' );
+
 function mu_handle_login() {
     check_ajax_referer( 'mu_auth_nonce', 'nonce' );
-    
+
+    $login = isset( $_POST['user_login'] ) && is_string( $_POST['user_login'] )
+        ? sanitize_text_field( wp_unslash( $_POST['user_login'] ) )
+        : '';
+
+    $password = isset( $_POST['password'] ) && is_string( $_POST['password'] )
+        ? $_POST['password']
+        : '';
+
+    if ( '' === $login || '' === $password ) {
+        wp_send_json_error( [ 'message' => 'Completá usuario y contraseña.' ] );
+    }
+
+    $user = mu_auth_find_user( $login );
+
+    if ( $user ) {
+        $login = $user->user_login;
+    }
+
     $creds = [
-        'user_login'    => sanitize_text_field( $_POST['user_login'] ),
-        'user_password' => $_POST['password'],
+        'user_login'    => $login,
+        'user_password' => $password,
         'remember'      => true
     ];
-    
-    $user = wp_signon( $creds, is_ssl() );
-    
-    if ( is_wp_error( $user ) ) {
-        wp_send_json_error( [ 'message' => 'Contraseña incorrecta' ] );
+
+    $signed = wp_signon( $creds, is_ssl() );
+
+    if ( is_wp_error( $signed ) ) {
+        wp_send_json_error( [ 'message' => 'Usuario o contraseña incorrectos.' ] );
     }
-    
+
     wp_send_json_success();
 }
 add_action( 'wc_ajax_mu_login_user', 'mu_handle_login' );
 
 function mu_handle_register() {
     check_ajax_referer( 'mu_auth_nonce', 'nonce' );
-    
-    $email    = sanitize_email( $_POST['email'] );
-    $username = sanitize_user( $_POST['username'] );
-    $password = $_POST['password'];
-    
+
+    $email = isset( $_POST['email'] ) && is_string( $_POST['email'] )
+        ? sanitize_email( wp_unslash( $_POST['email'] ) )
+        : '';
+
+    $username = isset( $_POST['username'] ) && is_string( $_POST['username'] )
+        ? sanitize_user( wp_unslash( $_POST['username'] ) )
+        : '';
+
+    $password = isset( $_POST['password'] ) && is_string( $_POST['password'] )
+        ? $_POST['password']
+        : '';
+
+    if ( ! is_email( $email ) ) {
+        wp_send_json_error( [ 'message' => 'Email inválido.' ] );
+    }
+
+    if ( '' === $username ) {
+        wp_send_json_error( [ 'message' => 'Usuario inválido.' ] );
+    }
+
     if ( email_exists( $email ) ) {
         wp_send_json_error( [ 'message' => 'Email ya registrado' ] );
     }
-    
+
+    if ( username_exists( $username ) ) {
+        wp_send_json_error( [ 'message' => 'Ese usuario ya existe. Probá iniciar sesión.' ] );
+    }
+
     $user_id = wc_create_new_customer( $email, $username, $password );
-    
+
     if ( is_wp_error( $user_id ) ) {
         wp_send_json_error( [ 'message' => $user_id->get_error_message() ] );
     }
-    
+
     wp_set_current_user( $user_id );
     wp_set_auth_cookie( $user_id, true, is_ssl() );
     wp_send_json_success();
@@ -239,28 +348,37 @@ add_action( 'wc_ajax_mu_register_user', 'mu_handle_register' );
 
 function mu_handle_reset_password() {
     check_ajax_referer( 'mu_auth_nonce', 'nonce' );
-    
-    $login = sanitize_text_field( $_POST['user_login'] );
-    $user = is_email( $login ) ? get_user_by( 'email', $login ) : get_user_by( 'login', $login );
-    
+
+    $login = isset( $_POST['user_login'] ) && is_string( $_POST['user_login'] )
+        ? sanitize_text_field( wp_unslash( $_POST['user_login'] ) )
+        : '';
+
+    if ( '' === trim( $login ) ) {
+        wp_send_json_error( [ 'message' => 'Ingresá tu email.' ] );
+    }
+
+    $user = mu_auth_find_user( $login );
+
     if ( ! $user ) {
         wp_send_json_error( [ 'message' => 'No encontramos esa cuenta.' ] );
     }
-    
+
     $key = get_password_reset_key( $user );
-    
+
     if ( is_wp_error( $key ) ) {
         wp_send_json_error( [ 'message' => 'Error del sistema.' ] );
     }
-    
+
     try {
         $mailer = WC()->mailer();
-        $email = $mailer->get_emails()['WC_Email_Customer_Reset_Password'];
-        
-        if ( $email ) {
-            $email->trigger( $user->user_login, $key );
-            wp_send_json_success( [ 'message' => '¡Enviado! Ten en cuenta que puede demorar o marcarse como spam.' ] );
+        $email  = $mailer->get_emails()['WC_Email_Customer_Reset_Password'];
+
+        if ( ! $email ) {
+            wp_send_json_error( [ 'message' => 'Error al enviar correo.' ] );
         }
+
+        $email->trigger( $user->user_login, $key );
+        wp_send_json_success( [ 'message' => '¡Enviado! Ten en cuenta que puede demorar o marcarse como spam.' ] );
     } catch ( Exception $e ) {
         wp_send_json_error( [ 'message' => 'Error al enviar correo.' ] );
     }
