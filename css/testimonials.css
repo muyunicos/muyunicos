@@ -31,8 +31,15 @@
     opacity: 0.5;
 }
 
+.mu-reviews-empty {
+    grid-column: 1 / -1;
+    margin: 0;
+    text-align: center;
+    color: #666;
+}
+
 /* Envoltorio de la sección: contiene la grilla y el botón de rotación.
-   El botón vive acá (y no dentro de #mu-reviews-container, que el JS reescribe
+   El botón vive acá (y no dentro de la grilla, que el JS reescribe
    en cada rotación): por eso antes desaparecía al cargar otras reseñas. */
 .mu-reviews-shell {
     position: relative;
@@ -220,11 +227,16 @@
     flex-shrink: 0;
 }
 
-/* Botón "Editar" (solo administradores) */
+/* Botón "Editar" (solo administradores): hermano de la tarjeta, fuera del <a> */
+.mu-review-wrapper.is-admin .mu-review-meta {
+    padding-right: 64px;
+}
+
 .mu-review-edit-btn {
-    position: relative;
+    position: absolute;
+    top: 24px;
+    right: 24px;
     z-index: 10;
-    margin-left: 10px;
     padding: 6px 12px;
     font-size: 11px;
     color: #fff;
@@ -246,10 +258,21 @@
    ============================================ */
 
 .mu-nav-btn.refresh {
+    display: flex;
     z-index: 10;
     /* Duración del reloj: única fuente de verdad (el JS la lee del CSS). */
     --mu-ring-duration: 10s;
     border-color: transparent;   /* el aro del botón pasa a ser el anillo-reloj */
+}
+
+.mu-nav-btn.refresh[hidden] {
+    display: none;
+}
+
+.mu-nav-btn.refresh:focus-visible {
+    outline: 2px solid var(--secundario, #1A7BA5);
+    outline-offset: 3px;
+    box-shadow: 0 0 0 5px color-mix(in srgb, var(--primario, #2B9FCF) 25%, transparent);
 }
 
 /* ---------------------------------------------------------------
@@ -331,8 +354,9 @@
     }
 }
 
-/* Hover — el SVG rota (exclusivo de .refresh, prev/next no giran) */
-.mu-nav-btn.refresh:hover svg {
+/* Hover — solo el icono rota (exclusivo de .refresh, prev/next no giran;
+   el anillo es el reloj y no participa del giro) */
+.mu-nav-btn.refresh:hover > svg {
     transform: rotate(180deg);
 }
 

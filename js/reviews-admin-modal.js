@@ -25,7 +25,8 @@
                 addEventListener: function () {}, reset: function () {},
                 setAttribute: function () {}, getAttribute: function () { return null; },
                 querySelector: function () { return null; },
-                querySelectorAll: function () { return []; }
+                querySelectorAll: function () { return []; },
+                appendChild: function () { return null; }
             };
 
             /** Ids ausentes ya avisados (para no repetir el aviso en consola). */
@@ -206,11 +207,29 @@
                 form.style.display = 'block';
                 byId('mu-review-modal-error').style.display = 'none';
                 byId('mu-review-index').value = '';
-                byId('mu-purchase-photo-preview').innerHTML = '';
+                renderPurchasePreview('');
                 byId('mu-delete-review-btn').style.display = 'none';
                 MODAL_LANGS.forEach(function (lang) { markTranslated(lang, false); });
                 syncPlaceholders();
                 setLang('es');
+            }
+
+            /** Preview de la foto de compra con un <img> creado por DOM. */
+            function renderPurchasePreview(src) {
+                var box = byId('mu-purchase-photo-preview');
+                if (!box) { return; }
+
+                box.innerHTML = '';
+                if (!src) { return; }
+                if (typeof document.createElement !== 'function' || typeof box.appendChild !== 'function') { return; }
+
+                var img = document.createElement('img');
+                img.src = src;
+                if (img.style) {
+                    img.style.maxWidth = '100px';
+                    img.style.borderRadius = '4px';
+                }
+                box.appendChild(img);
             }
 
             /** Idioma activo del editor (lo fija setLang). */
@@ -265,9 +284,7 @@
                 // Botón de eliminar solo con una reseña existente
                 byId('mu-delete-review-btn').style.display = 'inline-block';
 
-                byId('mu-purchase-photo-preview').innerHTML = review.purchase_photo_url
-                    ? '<img src="' + review.purchase_photo_url + '" style="max-width:100px;border-radius:4px;">'
-                    : '';
+                renderPurchasePreview(review.purchase_photo_url || '');
             }
 
             window.muReviewModal = {
@@ -403,8 +420,7 @@
             if (file) {
                 var reader = new FileReader();
                 reader.onload = function(e) {
-                    document.getElementById('mu-purchase-photo-preview').innerHTML = 
-                        '<img src="' + e.target.result + '" style="max-width:100px;border-radius:4px;">';
+                    renderPurchasePreview(e.target.result);
                 };
                 reader.readAsDataURL(file);
             }

@@ -448,6 +448,7 @@ if ( ! function_exists( 'mu_testimonios_i18n' ) ) {
                 'sectionTitle'     => 'Clientes Felices',
                 'ctaReview'        => 'Déjanos tu reseña',
                 'loading'          => 'Cargando opiniones…',
+                'empty'            => 'No hay opiniones para mostrar.',
                 'rotateTitle'      => 'Ver otras opiniones',
                 'purchasePhotoAlt' => 'Foto de la compra',
                 'justNow'          => 'hace un momento',
@@ -456,6 +457,7 @@ if ( ! function_exists( 'mu_testimonios_i18n' ) ) {
                 'sectionTitle'     => 'Clientes Satisfeitos',
                 'ctaReview'        => 'Deixe sua avaliação',
                 'loading'          => 'Carregando avaliações…',
+                'empty'            => 'Não há avaliações para mostrar.',
                 'rotateTitle'      => 'Ver outras avaliações',
                 'purchasePhotoAlt' => 'Foto da compra',
                 'justNow'          => 'há instantes',
@@ -464,6 +466,7 @@ if ( ! function_exists( 'mu_testimonios_i18n' ) ) {
                 'sectionTitle'     => 'Happy Customers',
                 'ctaReview'        => 'Leave us a review',
                 'loading'          => 'Loading reviews…',
+                'empty'            => 'No reviews to show yet.',
                 'rotateTitle'      => 'See other reviews',
                 'purchasePhotoAlt' => 'Purchase photo',
                 'justNow'          => 'just now',
@@ -783,12 +786,14 @@ if ( ! function_exists( 'mu_testimonios_section' ) ) {
                 // js/testimonials.js dentro del HTML que reescribe en cada rotación, y por
                 // eso se destruía al cargar otras reseñas). El anillo que lo rodea es el
                 // reloj: la duración vive en --mu-ring-duration (css/testimonials.css) y el
-                // JS solo escucha el final de cada vuelta. Va fuera de
-                // #mu-reviews-container justamente para que el repintado no lo toque.
+                // JS solo escucha el final de cada vuelta. Va fuera de la grilla justamente
+                // para que el repintado no lo toque. El shell es la raíz de cada instancia:
+                // si el shortcode se repite, cada una tiene su propio estado (sin IDs).
+                // El botón nace oculto y el JS lo revela solo si hay más de 3 reseñas.
                 ?>
-                <div class="mu-reviews-shell">
-                    <div id="mu-reviews-container" class="mu-grid-reviews"></div>
-                    <button class="mu-nav-btn refresh" id="mu-btn-rotate" type="button"
+                <div class="mu-reviews-shell" data-mu-reviews>
+                    <div class="mu-grid-reviews" data-mu-reviews-grid></div>
+                    <button class="mu-nav-btn refresh" data-mu-rotate type="button" hidden
                             title="<?php echo esc_attr( $i18n['rotateTitle'] ); ?>"
                             aria-label="<?php echo esc_attr( $i18n['rotateTitle'] ); ?>">
                         <span class="mu-refresh-ring" aria-hidden="true">

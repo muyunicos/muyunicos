@@ -155,6 +155,17 @@ check('el extremo oculta la flecha (disabled)', /\.mu-nav-btn\[disabled\]/.test(
 check('el carrusel decide por desborde y extremo',
     /const desborda/.test(ui) && /const alInicio/.test(ui) && /const alFinal/.test(ui));
 
+/* 4c-bis. Reseñas: botón del reloj y CSS heredado (revisión reseñas Google) */
+const testimoniosCss = lee('css/testimonials.css').replace(/\/\*[\s\S]*?\*\//g, '');
+const shopCodigo = shop.replace(/\/\*[\s\S]*?\*\//g, '');
+check('shop.css no pisa .mu-nav-btn', !/\.mu-nav-btn/.test(shopCodigo));
+check('testimonials: el hover rota solo el icono (> svg)',
+    /\.mu-nav-btn\.refresh:hover\s*>\s*svg/.test(testimoniosCss));
+check('testimonials: el botón oculto gana a display:flex',
+    /\.mu-nav-btn\.refresh\[hidden\]\s*\{[^}]*display:\s*none/.test(testimoniosCss));
+check('testimonials: el botón tiene foco visible',
+    /\.mu-nav-btn\.refresh:focus-visible/.test(testimoniosCss));
+
 /* ==================== 4d. Coleccion v2: aritmetica (enmienda 2026-11-05) ==================== */
 console.log('== Coleccion v2 ==');
 
