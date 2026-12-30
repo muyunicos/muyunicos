@@ -98,6 +98,7 @@
                     if (response && response.data && response.data.nonce) {
                         state.nonce = response.data.nonce;
                     }
+                    state.noncePromise = null;
                     return state.nonce;
                 })
                 .catch(() => {
@@ -264,7 +265,7 @@
                 const exists = response.success === true && data && typeof data.exists === 'boolean' ? data.exists : null;
 
                 if (exists === true) {
-                    state.login = data.user_login || userInput;
+                    state.login = userInput;
 
                     elements.steps.initial.style.display = 'none';
                     elements.ui.userDisplay.textContent = data.display_name || userInput;

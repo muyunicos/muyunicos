@@ -38,21 +38,26 @@ get_header(); ?>
 						// fuera de is_woocommerce(). Se emite el mismo contrato
 						// (.woocommerce-pagination a.next/a.prev) que consume shop.js.
 						global $wp_query;
+						$mu_search_i18n = function_exists( 'mu_search_i18n' ) ? mu_search_i18n() : [
+							'prev'       => '← Anterior',
+							'next'       => 'Siguiente →',
+							'pagination' => 'Paginación de resultados',
+						];
 						$mu_links = paginate_links(
 							[
 								'base'      => str_replace( 999999999, '%#%', esc_url( get_pagenum_link( 999999999 ) ) ),
 								'format'    => '',
 								'current'   => max( 1, (int) get_query_var( 'paged' ) ),
 								'total'     => (int) $wp_query->max_num_pages,
-								'prev_text' => '← Anterior',
-								'next_text' => 'Siguiente →',
+								'prev_text' => $mu_search_i18n['prev'],
+								'next_text' => $mu_search_i18n['next'],
 								'type'      => 'list',
 								'end_size'  => 3,
 								'mid_size'  => 3,
 							]
 						);
 						if ( $mu_links ) {
-							echo '<nav class="woocommerce-pagination" aria-label="Paginación de resultados">' . $mu_links . '</nav>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- paginate_links escapado.
+							echo '<nav class="woocommerce-pagination" aria-label="' . esc_attr( $mu_search_i18n['pagination'] ) . '">' . $mu_links . '</nav>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- paginate_links escapado.
 						}
 						?>
 					</div>

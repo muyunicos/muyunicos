@@ -125,6 +125,7 @@ if ( ! class_exists( 'MUYU_Digital_Restriction_System' ) ) {
             // ---- Auto-selección Global (Para todos los países) ----
             add_filter( 'woocommerce_product_get_default_attributes', [ $this, 'set_format_default' ], 20, 2 );
             add_action( 'wp_enqueue_scripts', [ $this, 'enqueue_digital_variation_assets' ] );
+            add_filter( 'body_class', [ $this, 'add_body_class' ] );
             
             // ---- Variaciones y Precios (Solo en subdominios restringidos) ----
             if ( $this->is_restricted_user() ) {
@@ -137,6 +138,13 @@ if ( ! class_exists( 'MUYU_Digital_Restriction_System' ) ) {
         // =====================================================================
         // HELPERS
         // =====================================================================
+
+        public function add_body_class( $classes ) {
+            if ( $this->is_restricted_user() ) {
+                $classes[] = 'mu-digital-restricted';
+            }
+            return $classes;
+        }
 
         public function is_restricted_user(): bool {
             // [Optimización] Static cache: el host no cambia dentro de un request,

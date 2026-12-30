@@ -344,7 +344,7 @@ if ( ! function_exists( 'muyu_country_modal_i18n_map' ) ) {
      * Mapa i18n completo del modal (es/pt/en). Cache-safe: es estatico, no depende
      * del visitante. El JS elige el idioma segun el pais por IP (target.lang).
      *
-     * @return array<string,array{title:string,question:string,stay:string}>
+     * @return array<string,array{title:string,question:string,stay:string,close:string}>
      */
     function muyu_country_modal_i18n_map() {
         return [
@@ -352,16 +352,19 @@ if ( ! function_exists( 'muyu_country_modal_i18n_map' ) ) {
                 'title'    => '¡Olá!',
                 'question' => 'Você deseja comprar do %s?',
                 'stay'     => 'Permanecer neste site e não perguntar novamente',
+                'close'    => 'Fechar',
             ],
             'en' => [
                 'title'    => 'Hi!',
                 'question' => 'Do you want to shop from %s?',
                 'stay'     => 'Stay on this site and do not ask again',
+                'close'    => 'Close',
             ],
             'es' => [
                 'title'    => '¡Hola!',
                 'question' => '¿Quieres comprar desde %s?',
                 'stay'     => 'Quedarme en este sitio',
+                'close'    => 'Cerrar',
             ],
         ];
     }
@@ -780,7 +783,7 @@ if ( ! function_exists( 'mu_country_modal_enqueue' ) ) {
                 'flag' => $data['flag'],
                 'lang' => $data['lang'],
                 'host' => muyu_normalize_host( $data['host'] ),
-                'url'  => 'https://' . rtrim( $data['host'], '/' ) . $target_path . $request_qs,
+                'url'  => esc_url_raw( 'https://' . rtrim( $data['host'], '/' ) . $target_path . $request_qs ),
             ];
         }
 

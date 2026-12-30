@@ -362,6 +362,17 @@ function loadModule(opts) {
     h7.doc.fire('visibilitychange');
     check('al volver la pestaña, reanuda', !b7.classList.contains('is-paused'));
 
+    sh7.fire('pointerdown');
+    sh7.fire('focusin');
+    check('puntero + focusin no pausa el reloj', !b7.classList.contains('is-paused'));
+    sh7.fire('focusout', { relatedTarget: null });
+
+    sh7.fire('keydown');
+    sh7.fire('focusin');
+    check('teclado + focusin sí pausa el reloj', b7.classList.contains('is-paused'));
+    sh7.fire('focusout', { relatedTarget: null });
+    check('al salir el foco por teclado reanuda', !b7.classList.contains('is-paused'));
+
     console.log('--- Escenario 8: 3 visibles sin rotación ---');
     const h8 = loadModule({ reviewCount: 3, reduce: true });
     check('con 3 visibles se muestran las 3', cards(h8.container.innerHTML) === 3);

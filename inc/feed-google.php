@@ -79,10 +79,11 @@ if ( ! function_exists( 'mu_feed_google_decimals' ) ) {
 	 * @return int
 	 */
 function mu_feed_google_decimals( $country ) {
-        return function_exists( 'muyu_price_decimals_for_country' )
-            ? muyu_price_decimals_for_country( $country )
-            : 2;
-    }
+		if ( function_exists( 'muyu_price_decimals_for_country' ) ) {
+			return muyu_price_decimals_for_country( $country );
+		}
+		return in_array( $country, array( 'AR', 'CL', 'CO' ), true ) ? 0 : 2;
+	}
 }
 
 if ( ! function_exists( 'mu_feed_google_price' ) ) {

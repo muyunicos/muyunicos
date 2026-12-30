@@ -90,8 +90,7 @@ function mu_sticker_save_config($raw, $targetFile) {
     $config = $data['config'];
     $numeric_keys = array(
         'monthlySalary', 'weeklyHours', 'hourlyRate', 'packagingCost', 'wasteMargin',
-        'profitMargin', 'timeCustomerService', 'timeDelivery', 'timeDesignBasic',
-        'timeDesignCustom', 'galleryRefSheets',
+        'profitMargin', 'timeCustomerService', 'timeDelivery', 'galleryRefSheets',
     );
     foreach ($numeric_keys as $key) {
         if (!array_key_exists($key, $config)) {
@@ -102,9 +101,31 @@ function mu_sticker_save_config($raw, $targetFile) {
         }
         $config[$key] = (float) $config[$key];
     }
-    if (isset($config['calcSalaryMode'])) {
-        $config['calcSalaryMode'] = (bool) $config['calcSalaryMode'];
+
+    // Sueldo / horas / valor hora sincronizados. `calcSalaryMode` era el selector
+    // viejo (false = valor hora manual, true = sueldo): se migra y se elimina.
+    $horas_semana = min(168, max(0, isset($config['weeklyHours']) ? (float) $config['weeklyHours'] : 0.0));
+    $sueldo = min(1e9, max(0, isset($config['monthlySalary']) && is_numeric($config['monthlySalary']) ? (float) $config['monthlySalary'] : 0.0));
+    $valor_hora = min(1e7, max(0, isset($config['hourlyRate']) && is_numeric($config['hourlyRate']) ? (float) $config['hourlyRate'] : 0.0));
+    if (array_key_exists('calcSalaryMode', $config)) {
+        if ((bool) $config['calcSalaryMode']) {
+            $valor_hora = $horas_semana > 0 ? min(1e7, max(0, round($sueldo / ($horas_semana * 4.33)))) : 0;
+            $config['hourlyRate'] = $valor_hora;
+            $config['monthlySalary'] = min(1e9, max(0, $sueldo));
+        } else {
+            if ($horas_semana > 0) {
+                $config['monthlySalary'] = min(1e9, max(0, round($valor_hora * $horas_semana * 4.33)));
+            }
+            $config['hourlyRate'] = min(1e7, max(0, $valor_hora));
+        }
+    } else {
+        if ($valor_hora === 0.0 && $sueldo > 0 && $horas_semana > 0) {
+            $config['hourlyRate'] = min(1e7, max(0, round($sueldo / ($horas_semana * 4.33))));
+        } elseif ($sueldo === 0.0 && $valor_hora > 0 && $horas_semana > 0) {
+            $config['monthlySalary'] = min(1e9, max(0, round($valor_hora * $horas_semana * 4.33)));
+        }
     }
+    unset($config['calcSalaryMode'], $config['timeDesignBasic'], $config['timeDesignCustom']);
 
 
     // --- PROMOS (spec 038, v5): lista con filtros. Se valida fila por fila; una

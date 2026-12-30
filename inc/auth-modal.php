@@ -235,6 +235,10 @@ function mu_check_user_exists() {
         wp_send_json_error( [ 'message' => 'No disponible.' ] );
     }
 
+    if ( function_exists( 'mu_ajax_rate_limit_check' ) && ! mu_ajax_rate_limit_check( 'mu_check_user', 60, 60 ) ) {
+        wp_send_json_error( [ 'message' => 'Demasiadas solicitudes. Esperá un momento e intentá de nuevo.' ] );
+    }
+
     $input = isset( $_POST['user_input'] ) && is_string( $_POST['user_input'] )
         ? sanitize_text_field( wp_unslash( $_POST['user_input'] ) )
         : '';
@@ -249,7 +253,6 @@ function mu_check_user_exists() {
         wp_send_json_success( [
             'exists'       => true,
             'display_name' => $user->display_name,
-            'user_login'   => $user->user_login,
         ] );
     }
 
@@ -371,7 +374,7 @@ function mu_handle_reset_password() {
 
     try {
         $mailer = WC()->mailer();
-        $email  = $mailer->get_emails()['WC_Email_Customer_Reset_Password'];
+        $email  = $mailer->get_emails()['WC_Email_Customer_Reset_Password'] ?? null;
 
         if ( ! $email ) {
             wp_send_json_error( [ 'message' => 'Error al enviar correo.' ] );

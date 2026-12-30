@@ -79,6 +79,20 @@ function mu_onetap_assets() {
 add_action( 'wp_enqueue_scripts', 'mu_onetap_assets', 998 );
 
 /**
+ * Endpoint AJAX: nonce fresco para One Tap (el del HTML puede estar vencido
+ * por cache). Cache-safe: admin-ajax no pasa por LiteSpeed.
+ */
+function mu_onetap_nonce() {
+    if ( function_exists( 'mu_is_bot' ) && mu_is_bot() ) {
+        wp_send_json_error( array( 'message' => 'No disponible.' ) );
+    }
+
+    wp_send_json_success( array( 'nonce' => wp_create_nonce( 'mu_onetap' ) ) );
+}
+add_action( 'wp_ajax_nopriv_mu_onetap_nonce', 'mu_onetap_nonce' );
+add_action( 'wp_ajax_mu_onetap_nonce', 'mu_onetap_nonce' );
+
+/**
  * URL a la que volver tras el login (misma página, validada).
  */
 function mu_onetap_redirect_actual() {
@@ -241,6 +255,10 @@ function mu_onetap_hacer_login( $user_id, $provider ) {
  * @return array|WP_Error Perfil {sub,email,name,given_name,family_name} o error.
  */
 function mu_onetap_verificar_jwt( $jwt, $client_id ) {
+    if ( ! function_exists( 'openssl_verify' ) ) {
+        return new WP_Error( 'openssl_no_disponible', 'OpenSSL no disponible.' );
+    }
+
     $partes = explode( '.', $jwt );
     if ( 3 !== count( $partes ) ) {
         return new WP_Error( 'jwt_formato', 'Token mal formado.' );
@@ -297,8 +315,8 @@ function mu_onetap_verificar_jwt( $jwt, $client_id ) {
 /**
  * Obtiene (y cachea) la clave pública de Google para un `kid`.
  */
-function mu_onetap_clave_publica( $kid ) {
-    $jwk = get_transient( 'mu_onetap_jwks' );
+function mu_onetap_clave_publica( $kid, $force_refresh = false ) {
+    $jwk = $force_refresh ? false : get_transient( 'mu_onetap_jwks' );
     if ( ! is_array( $jwk ) ) {
         $resp = wp_safe_remote_get( 'https://www.googleapis.com/oauth2/v3/certs', array( 'timeout' => 8 ) );
         if ( is_wp_error( $resp ) || 200 !== (int) wp_remote_retrieve_response_code( $resp ) ) {
@@ -313,9 +331,14 @@ function mu_onetap_clave_publica( $kid ) {
     }
 
     foreach ( $jwk as $clave ) {
-        if ( ( $clave['kid'] ?? '' ) === $kid ) {
+        if ( is_array( $clave ) && ( $clave['kid'] ?? '' ) === $kid ) {
             return mu_onetap_jwk_a_pem( $clave );
         }
+    }
+
+    if ( ! $force_refresh ) {
+        delete_transient( 'mu_onetap_jwks' );
+        return mu_onetap_clave_publica( $kid, true );
     }
 
     return new WP_Error( 'kid_no_encontrado', 'Clave pública no encontrada.' );
@@ -325,6 +348,13 @@ function mu_onetap_clave_publica( $kid ) {
  * Convierte un JWK RSA (n,e) a PEM SubjectPublicKeyInfo.
  */
 function mu_onetap_jwk_a_pem( $jwk ) {
+    if ( ! is_array( $jwk )
+        || ! isset( $jwk['n'], $jwk['e'] )
+        || ! is_string( $jwk['n'] ) || ! is_string( $jwk['e'] )
+        || '' === $jwk['n'] || '' === $jwk['e'] ) {
+        return new WP_Error( 'jwks_invalido', 'Clave de Google inválida.' );
+    }
+
     $modulus  = mu_onetap_b64url_bin( $jwk['n'] );
     $exponent = mu_onetap_b64url_bin( $jwk['e'] );
 

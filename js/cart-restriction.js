@@ -11,6 +11,12 @@
         var nonce = $btn.data("nonce");
         var ajaxUrl = (window.muCartRestriction && window.muCartRestriction.ajaxUrl) || "";
 
+        if (!ajaxUrl) {
+            $btn.removeClass("is-loading").prop("disabled", false);
+            alert("No se pudo procesar la solicitud. Recargá la página e intentá de nuevo.");
+            return;
+        }
+
         $.ajax({
             url: ajaxUrl,
             type: "POST",

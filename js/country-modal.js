@@ -73,6 +73,16 @@
         xhr.send(body);
     }
 
+    function isSafeHref(url) {
+        if (!url) { return false; }
+        try {
+            var parsed = new URL(String(url));
+            return parsed.protocol === 'https:' || parsed.protocol === 'http:';
+        } catch (e) {
+            return false;
+        }
+    }
+
     function buildModal(code, target) {
         var all = (CFG && CFG.i18n) ? CFG.i18n : {};
         var i18n = all[target.lang] || all.es || {};
@@ -105,7 +115,7 @@
                         '</p>' +
                     '</div>' +
                     '<div>' +
-                        '<a rel="nofollow" class="muyu-country-btn" href="' + target.url + '"></a>' +
+                        '<a rel="nofollow" class="muyu-country-btn" href="#"></a>' +
                     '</div>' +
                     '<button id="muyu-country-stay" class="muyu-country-stay-btn" type="button"></button>' +
                 '</div>' +
@@ -113,10 +123,17 @@
 
         el.querySelector('#mu-modal-title').textContent = i18n.title || 'Hi!';
         el.querySelector('.mu-modal-question').textContent = question;
+        el.querySelector('#muyu-country-close').setAttribute('aria-label', i18n.close || 'Cerrar');
         var img = el.querySelector('.mu-modal-subtitle img');
         img.src = 'https://flagcdn.com/w40/' + target.flag + '.png';
         img.alt = target.name;
-        el.querySelector('.muyu-country-btn').textContent = 'Ir a Muy\u00fanicos ' + target.name;
+        var link = el.querySelector('.muyu-country-btn');
+        if (link) {
+            link.textContent = 'Ir a Muy\u00fanicos ' + target.name;
+            if (isSafeHref(target.url)) {
+                link.setAttribute('href', target.url);
+            }
+        }
         el.querySelector('#muyu-country-stay').textContent = i18n.stay || 'Stay on this site';
 
         return el;

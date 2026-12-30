@@ -323,7 +323,7 @@ form.variations_form tr {
     transition: opacity 0.2s ease-out;
 }
 
-.variations_form .reset_variations {
+.mu-digital-restricted .variations_form .reset_variations {
     display: none !important;
     visibility: hidden !important;
 }

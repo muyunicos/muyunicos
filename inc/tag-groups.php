@@ -311,13 +311,19 @@ add_action( 'mu_tag_groups_rebuild_hook', 'mu_tag_groups_async_rebuild' );
 
 if ( ! function_exists( 'mu_is_product_category' ) ) {
     function mu_is_product_category() {
-        return function_exists( 'mu_wc_is_product_category' ) ? mu_wc_is_product_category() : false;
+        if ( function_exists( 'mu_wc_is_product_category' ) ) {
+            return mu_wc_is_product_category();
+        }
+        return function_exists( 'is_product_category' ) ? is_product_category() : false;
     }
 }
 
 if ( ! function_exists( 'mu_is_product_tag' ) ) {
     function mu_is_product_tag() {
-        return function_exists( 'mu_wc_is_product_tag' ) ? mu_wc_is_product_tag() : false;
+        if ( function_exists( 'mu_wc_is_product_tag' ) ) {
+            return mu_wc_is_product_tag();
+        }
+        return function_exists( 'is_product_tag' ) ? is_product_tag() : false;
     }
 }
 

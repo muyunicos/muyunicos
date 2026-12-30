@@ -147,6 +147,30 @@ if ( ! function_exists( 'mu_boton_flotante_whatsapp' ) ) {
 // FORMULARIO DE BÚSQL CUSTOM
 // ============================================
 
+if ( ! function_exists( 'mu_search_i18n' ) ) {
+    function mu_search_i18n() {
+        $lang = function_exists( 'muyu_get_current_language' ) ? muyu_get_current_language() : 'es';
+        $map  = [
+            'es' => [
+                'prev'       => '← Anterior',
+                'next'       => 'Siguiente →',
+                'pagination' => 'Paginación de resultados',
+            ],
+            'pt' => [
+                'prev'       => '← Anterior',
+                'next'       => 'Próximo →',
+                'pagination' => 'Paginação de resultados',
+            ],
+            'en' => [
+                'prev'       => '← Previous',
+                'next'       => 'Next →',
+                'pagination' => 'Search results pagination',
+            ],
+        ];
+        return function_exists( 'mu_i18n_pick' ) ? mu_i18n_pick( $map, $lang ) : $map['es'];
+    }
+}
+
 if ( ! function_exists( 'mu_custom_search_form_logic' ) ) {
     function mu_custom_search_form_logic( $form ) {
         $unique_id = uniqid( 'search-form-' );

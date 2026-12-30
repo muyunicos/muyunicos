@@ -415,7 +415,17 @@
                 container.addEventListener('mouseenter', function () { setHover('grid', true); });
                 container.addEventListener('mouseleave', function () { setHover('grid', false); });
 
-                shell.addEventListener('focusin', function () { addPause('focus'); });
+                var pointerFocus = false;
+                shell.addEventListener('pointerdown', function () { pointerFocus = true; }, true);
+                shell.addEventListener('keydown', function () { pointerFocus = false; }, true);
+
+                shell.addEventListener('focusin', function () {
+                    if (pointerFocus) {
+                        pointerFocus = false;
+                        return;
+                    }
+                    addPause('focus');
+                });
                 shell.addEventListener('focusout', function (e) {
                     var next = e && e.relatedTarget;
                     if (next && typeof shell.contains === 'function' && shell.contains(next)) return;
