@@ -1,121 +1,86 @@
-# Plan — Resultados de búsqueda con tarjetas de tienda (Grid + Infinite Scroll reutilizado)
+# Plan — Resultados de búsqueda: tarjetas de tienda + tarjetas para no-productos
 
 ## Objetivo
-Rediseñar `/?s=...` (Idea 1) para que cada resultado se vea como una tarjeta del catálogo
-(`css/shop.css`): imagen 1:1, titulo, precio, badge de oferta, promos, chips de tags y
-boton "Agregar al carrito" AJAX, con **infinite scroll reutilizando `js/shop.js` tal cual**.
+`?s=...` ya renderiza grid de tienda (productos con precio, badge, promos, botón AJAX)
+e infinite scroll reutilizando `js/shop.js` (HTTP 200, 10 `li.product` por página).
+Pendiente: mejorar las tarjetas de resultados **no-producto** (páginas y posts del blog),
+que hoy se ven planas, con alturas dispares y el "Leer más" duplicado.
+
+## Estado actual (implementado y validado)
+- `search.php` (hijo): `<div.woocommerce.mu-search-results><ul.products>` + paginación manual
+  `<nav.woocommerce-pagination>` con `paginate_links()` (contrato `a.next`/`a.prev`).
+- `content-search.php`: producto = tarjeta inline con clases nativas (`wc_product_class`,
+  `.woocommerce-loop-product__title`, `.price`, `.add_to_cart_button.ajax_add_to_cart`);
+  no-producto = `<li class="product mu-search-card--post">` con `.inside-article`.
+- `css/search.css`: header centrado, oculta `.paging-navigation`, estilos base `.mu-search-card--post`.
+- `functions.php`: en `is_search()` encola `shop.css`, `search.css`, `shop.js`, `wc-add-to-cart`, `wc-cart-fragments`.
+
+## Problema (no-productos)
+Ejemplos reales: página "Términos y Condiciones" (sin imagen) y post "Cómo editar etiquetas…".
+- Sin imagen featured → hueco/desalineación; el post con imagen queda 1:1 pero la página no.
+- `the_excerpt()` agrega su propio "Leer más" y el texto es largo/pesado.
+- No hay distinción visual entre "Página" y "Artículo".
+- Alturas desiguales y jerarquía débil frente a las tarjetas de producto.
+
+## Mejoras propuestas (no-productos)
+Estructura uniforme de tarjeta (mismo alto que las de producto):
+1. **Media 1:1** (`.mu-search-card__media`):
+   - Con featured image → `the_post_thumbnail('woocommerce_thumbnail', ['loading'=>'lazy'])`, `object-fit:cover`.
+   - Sin imagen → **placeholder** con fondo suave (`--fondo`) + icono `file` (páginas) o `book` (posts),
+     centrado, `aria-hidden="true"` (decorativo). Mantiene el 1:1 y elimina huecos.
+2. **Chip de tipo** (`.mu-search-card__type`): "Página" / "Artículo" (o categoría del post),
+   fondo `--primario` al 12%, texto `--primario`, `--mu-radius-full`.
+3. **Título** (`.entry-title`) clamp 2 líneas.
+4. **Extracto** (`.entry-summary`): `wp_trim_words( get_the_excerpt(), 22 )` + clamp 3 líneas,
+   **sin** el "Leer más" de `the_excerpt` (usar `get_the_excerpt` y limpiar, o `wp_strip_all_tags`).
+5. **Footer CTA** (`.mu-search-card__footer`): "Leer artículo →" (icono `arrow`), `margin-top:auto`
+   para alinear al pie; toda la tarjeta clickeable (enlace en media + título + CTA).
+6. **Hover**: elevación de sombra + borde `--primario`; transición respeta `prefers-reduced-motion`.
+7. **Accesibilidad**: `aria-label` en el CTA; placeholder decorativo oculto a AT.
+
+Se mantiene `li.product` (contrato de `shop.js`): el infinite scroll sigue funcionando sin tocar JS.
+
+## Archivos a editar
+### 1) `inc/icons.php`
+Agregar icono `'file'` (documento, stroke `currentColor`, 24×24) para el placeholder de páginas.
+Los posts sin imagen usan `'book'` existente.
+
+### 2) `content-search.php` (rama no-producto)
+Reescribir el `<li class="product mu-search-card--post">` con:
+- `.mu-search-card__media` (imagen o placeholder con `mu_get_icon('file'|'book')`).
+- `.mu-search-card__body` con `.mu-search-card__type` (según `get_post_type()`), `.entry-title`
+  y `.entry-summary` recortado.
+- `.mu-search-card__footer` con CTA "Leer artículo" + `mu_get_icon('arrow')`.
+- Enlace en media y título; `the_permalink()`.
+
+### 3) `css/search.css`
+Reemplazar los estilos actuales de `.mu-search-card--post` por los de la nueva estructura:
+- `display:flex; flex-direction:column;` en el `li`.
+- `.mu-search-card__media` 1:1, `overflow:hidden`, `img{aspect-ratio:1;object-fit:cover}`.
+- `.mu-search-card__placeholder` centrado, fondo `--fondo`, color `--primario`.
+- `.mu-search-card__type` chip; `.entry-title` clamp 2; `.entry-summary` clamp 3.
+- `.mu-search-card__footer{margin-top:auto}` + CTA.
+- Hover (elevación/borde) y `@media (prefers-reduced-motion: reduce)`.
 
 ## Decisiones cerradas
-- Layout = grid de la tienda (4/3/2 columnas) reutilizando `.woocommerce ul.products`.
-- Precios/promos/badges = los nativos de Woo (`.onsale`, `.price del/ins`, "¡Gratis!"),
-  ya cubiertos por `shop.css` y `inc/ui.php` (`mu_custom_product_pricing`, `mu_opt_mostrar_gratis_si_precio_cero`).
-- Add to cart = AJAX (mismo flujo que tienda) + actualizacion del badge via `woocommerce_add_to_cart_fragments`.
-- Carga de mas resultados = **mismo `initInfiniteScroll()` de `js/shop.js`** (sin reescribir logica).
-- Breadcrumb repetido por tarjeta = se elimina (no se llama `generate_before_content` en la tarjeta).
+- No se toca `js/shop.js` ni el contrato `ul.products > li.product` / `.woocommerce-pagination`.
+- No se usan `wc_setup_product_data()`/`wc_reset_post_data()` (causaban fatal en 2ª iteración).
+- Precio/botón/paginación se generan manual con clases nativas (Woo los omite fuera de `is_woocommerce()`).
+- Placeholder con icono (no texto) para páginas sin imagen.
 
-## Contrato que exige `js/shop.js` (no tocar la logica)
-`initInfiniteScroll()` (js/shop.js:30) usa:
-- `container: 'ul.products'`
-- `item: 'li.product'`
-- `pagination: '.woocommerce-pagination'`
-- `nextLink: '.woocommerce-pagination a.next'`, `prevLink: '.woocommerce-pagination a.prev'`
-Hace `fetch(nextLink.href)`, parsea, extrae `ul.products li.product`, los `appendChild`, actualiza
-`nextLink` y dispara `post-load`. Si la busqueda emite ese DOM, funciona sin cambios.
-
-## Archivos a crear / editar
-
-### 1) `content-search.php` (NUEVO, raiz del tema hijo)
-Render de cada resultado dentro del loop. Para producto:
-```php
-if ( 'product' === get_post_type() ) {
-    wc_setup_product_data( get_post() );
-    wc_get_template_part( 'content', 'product' ); // <li class="product ..."> = tarjeta tienda
-    wc_reset_post_data();
-} else {
-    // Resultado no-producto (blog/pagina): tarjeta simple con img + titulo + excerpt
-    // <li class="product mu-search-card--post"> ... </li> (sin precio ni carrito)
-}
-```
-`wc_get_template_part('content','product')` ya emite `li.product` con link, imagen,
-titulo (`woocommerce-loop-product__title`), `.onsale`, `.price` y `woocommerce_loop_add_to_cart_link`
-(pasa por `mu_custom_product_button`). No reimplementar markup de tarjeta.
-
-### 2) `search.php` (NUEVO en raiz del hijo, copia de `Tema-GeneratePress/search.php`)
-Envolver el loop y usar paginacion Woo (para que `shop.js` la intercepte):
-```php
-<div class="woocommerce mu-search-results">
-  <ul class="products">
-    <?php while ( have_posts() ) : the_post(); generate_do_template_part( 'search' ); endwhile; ?>
-  </ul>
-  <?php woocommerce_pagination(); /* <nav class="woocommerce-pagination"> ... a.next ... */ ?>
-</div>
-```
-- El `.woocommerce` envolvente es necesario porque `shop.css` scopea el grid bajo `.woocommerce`
-  (el `body` de busqueda no tiene esa clase).
-- `woocommerce_pagination()` genera `a.next`/`a.prev` preservando `?s=ojo` y `page/N`.
-- Mantener el `<header class="page-header"><h1 class="page-title">...` existente (una sola vez).
-
-### 3) `css/search.css` (NUEVO)
-Solo ajustes finos; el grueso lo da `shop.css`:
-- `h1.page-title` alineado/centrado y `span` (termino) en `--primario`.
-- Contador de resultados (opcional) y separacion del grid.
-- `.mu-search-card--post` (resultado no-producto) para que no quede desalineado.
-- Ajustes responsive minimos si el grid de tienda ya cubre 4/3/2.
-
-### 4) `functions.php` (EDITAR bloque enqueue, ~linea 66)
-Agregar:
-```php
-if ( is_search() && mu_is_woocommerce_active() ) {
-    wp_enqueue_style( 'mu-shop', "$uri/css/shop.css", [ 'mu-base' ], $ver );
-    wp_enqueue_style( 'mu-search', "$uri/css/search.css", [ 'mu-shop' ], $ver );
-    wp_enqueue_script( 'mu-shop-js', "$uri/js/shop.js", [], $ver, true );
-
-    // AJAX add-to-cart + fragmentos (Woo no los encola en is_search)
-    wp_enqueue_script( 'wc-add-to-cart' );
-    wp_enqueue_script( 'wc-cart-fragments' );
-    if ( wp_script_is( 'wc-add-to-cart', 'enqueued' ) && ! wp_script_is( 'wc-add-to-cart-js-extra', 'enqueued' ) ) {
-        wp_localize_script( 'wc-add-to-cart', 'wc_add_to_cart_params', [
-            'ajax_url'             => WC_AJAX::get_endpoint( 'add_to_cart' ),
-            'wc_ajax_url'          => WC_AJAX::get_endpoint( '%%endpoint%%' ),
-            'i18n_view_cart'       => __( 'Ver carrito', 'woocommerce' ),
-            'cart_url'             => wc_get_cart_url(),
-            'is_cart'              => false,
-            'cart_redirect_after_add' => get_option( 'woocommerce_cart_redirect_after_add' ),
-        ] );
-    }
-}
-```
-Notas:
-- `is_search()` no cargaba nada de esto; por eso hoy se ve plano.
-- Se apoya en que `mu_is_woocommerce_active()` y `WC_AJAX` existen (Woo activo).
-- Evitar duplicar `wc_add_to_cart_params` si Woo ya lo imprimio.
-
-## Flujo resultante
-1. `/?s=ojo` -> `search.php` hijo -> `<div.woocommerce><ul.products>` con `content-search.php` por item.
-2. `shop.css` pinta el grid/tarjetas; `shop.js` (encolado) monta centinela + boton "Cargar mas".
-3. Al hacer scroll, `loadNextPage()` trae `page/2/?s=ojo`, extrae `li.product`, los agrega y
-   actualiza `nextLink`; al final limpia el centinela.
-4. "Agregar al carrito" AJAX actualiza el badge (fragmentos) sin recargar.
-
-## Fallos / riesgos y mitigacion
-- `wc_add_to_cart_params` faltante en search -> AJAX no-op: mitigado con `wp_localize_script` propio.
-- `content-product` depende de `global $product`: mitigado con `wc_setup_product_data()` + `wc_reset_post_data()`.
-- `shop.css` scopeado bajo `.woocommerce`: mitigado con el div envolvente `.woocommerce`.
-- Resultados mixtos (blog + productos): el grid mantiene `li.product`; los no-producto usan
-  `.mu-search-card--post` sin precio/carrito.
-- Rendimiento: `shop.js` ya limita y limpia el observer al terminar.
+## Riesgos / mitigación
+- `the_excerpt()` inyecta "Leer más": se evita usando `get_the_excerpt()` + recorte propio.
+- Icono `file` inexistente: se agrega en `inc/icons.php` (o SVG inline si se prefiere no tocar icons).
+- Alturas desiguales: flex + `margin-top:auto` + clamp.
+- No romper infinite scroll: se conserva `li.product` y la paginación manual.
 
 ## Fuera de alcance
-- Cambios en `js/shop.js` (se reutiliza sin tocar).
-- Logica de precios por pais / WCPBC (ya resuelta en `shop.css` + `inc/ui.php` + `jetpack-search-integration.php`).
-- Commit/push/deploy (requiere pedido explicito; el push dispara webhook del tema).
+- Cambios en `js/shop.js`, lógica de precios por país/WCPBC, commit/push/deploy.
 
-## Validacion
-- `php -l content-search.php`, `php -l search.php`, `php -l functions.php`.
-- `node --check js/shop.js` (no cambia, pero confirmar).
-- Manual en `/?s=ojo`:
-  - Grid 4/3/2 columnas; badge/promos/precio visibles.
-  - Scroll carga pagina 2 y 3; boton "Cargar mas" y estado final.
-  - "Agregar al carrito" actualiza badge sin recargar.
-  - En subdominio no-AR no se muestran precios (overlay) y el precio en tarjeta respeta WCPBC.
-  - `/?s=<sin resultados>` muestra el `no-results.php` sin romper el grid vacio.
+## Validación
+- `php -l content-search.php`, `php -l inc/icons.php`.
+- Manual:
+  - `/?s=terminos` → tarjeta de Página con placeholder `file`, chip "Página", CTA.
+  - `/?s=etiquetas` (o `?s=canva`) → tarjeta de Artículo con imagen, chip "Artículo".
+  - `/?s=ojo` → productos con precio/badge/botón + infinite scroll intacto.
+  - Grid alineado (mismas alturas), hover, sin "Leer más" duplicado, scroll carga pág. 2/3.
