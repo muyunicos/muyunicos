@@ -317,3 +317,13 @@ form.cart {
         font-size: 1rem;
     }
 }
+
+form.variations_form .variations,
+form.variations_form tr {
+    transition: opacity 0.2s ease-out;
+}
+
+.variations_form .reset_variations {
+    display: none !important;
+    visibility: hidden !important;
+}

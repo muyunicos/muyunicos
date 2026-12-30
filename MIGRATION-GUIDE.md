@@ -341,10 +341,10 @@ muyunicos/ (generatepress-child)
 │   │                        # estándar, agnóstico al proveedor: el nombre se
 │   │                        # cambió el 2026-10-02 al migrar de Cloudflare a la
 │   │                        # CDN de Hostinger, sin cambiar el comportamiento.
-│   ├── performance-monitor.php # Monitoreo de rendimiento: logging, cache stats,
-│   │                        # AJAX performance, rate limiting, dashboard widget
-│   │                        # (incluye sección "Bot 404 Fast-Exit" con contadores
-│   │                        # diarios/acumulados vía mu_bot404_get_stats()).
+│   ├── performance-monitor.php # Widget de admin con estadísticas reales:
+│   │                        # contadores bot-404 (mu_bot404_get_stats()) y stats de
+│   │                        # rebuild de índices digitales. Helpers de compatibilidad
+│   │                        # mu_perf_is_enabled()/mu_perf_log() (dormidos).
 │   ├── coming-soon.php     # Override del Coming Soon de Hostinger Tools v2.3.0.
 │   │                        # Intercepta template_redirect p1 (antes del plugin p10).
 │   ├── geo.php             # Multi-país: detección por dominio, geolocalización cacheada
@@ -380,7 +380,7 @@ muyunicos/ (generatepress-child)
 │   │                        # subdominio) + redirección al subdominio al cambiar país.
 │   ├── cart.php            # Multi-item add, buffers BACS
 │   ├── flexible-price.php  # Precio Flexible: mapa O(1), validación, AJAX handler.
-│   ├── hero-banners.php    # Hero Banners Manager (UI Admin y render). Fechas por país:
+│   ├── hero-banners.php    # Hero Banners: front, helpers y renderer. Fechas por país:
 │   │                        # 'inicio'/'fin' generales + 'fechas[PAIS]' que las
 │   │                        # sobrescribe (píldoras de país en el bloque de ajustes
 │   │                        # generales). La ventana se resuelve en el HUSO DEL PAÍS
@@ -393,14 +393,20 @@ muyunicos/ (generatepress-child)
 │   │                        # RENDER COMPARTIDO (feature 013): mu_hero_slide_render() es
 │   │                        # la fuente ÚNICA del HTML del slide (front + lienzo del
 │   │                        # editor). Vive acá porque hero-banners carga antes que ui.
-│   ├── ui.php              # Header icons, Cart badge, WhatsApp, shortcodes, bestsellers,
-│   │                        # testimonios Google Places, hero promos, popcat.
+│   ├── hero-banners-admin.php # Hero Banners: panel admin (submenu WC → Marketing),
+│   │                        # enqueue de assets y guardado/editor del lienzo.
+│   ├── ui.php              # Header/footer/share/búsqueda/pricing básicos: iconos del
+│   │                        # header, badge de carrito, WhatsApp, canonical, "¡Gratis!".
 │   ├── ai-translate.php     # Servicio de traducción con IA (Gemini): API interna
 │   │                        # mu_ai_translate() + caché + contador de uso. Tope de textos
 │   │                        # por acción POR ÁMBITO (mu_ai_ambito_per_action).
 │   │                        # Único envío saliente con contenido del sitio (ver §7).
 │   ├── ai-translate-admin.php # Pantalla del servicio (WC → Marketing → Traducciones IA).
 │   ├── reviews-identity.php # Identidad de reseñas: deduplicación por enlace/nombre (puro).
+│   ├── reviews.php         # Reseñas y testimonios Google: [mu_testimonios_section],
+│   │                        # importación, editor de reseñas y handlers AJAX.
+│   ├── home-sections.php   # Secciones de home: shortcodes [mu_bestsellers_section],
+│   │                        # [mu_popcat_section] y [mu_hero_section].
 │   ├── orders-files.php    # Gestor de archivos de pedido: Admin + Email + Mi Cuenta
 │   ├── orders-workflow.php # Estado 'wc-production', emails inteligentes, Admin UI
 │   ├── downloads-bonus.php # Bonus & Guías: inyección tabla descargas + emails.
@@ -413,6 +419,7 @@ muyunicos/ (generatepress-child)
 │   │                        # registra las omisiones (rate-limit 1/10min).
 │   ├── tag-groups.php      # Tag Groups System: agrupamiento por etiquetas en catálogo.
 │   │                        # Config dinámica en wp_options + rebuild asíncrono por cron.
+│   │                        # Incluye mu_build_tag_groups_index().
 │   ├── products-core.php   # Core: constantes, hooks carrito/orden, MU_UI_Helper.
 │   ├── addon-nombre.php    # Addon Nombre v3.0 (campo nombre personalizado)
 │   └── addon-etiquetas.php # Addon Etiquetas v3.0 (builder de etiquetas)
@@ -422,12 +429,13 @@ muyunicos/ (generatepress-child)
 │
 ├── css/                    # CSS modular
 │   ├── components/         # global-ui.css, header.css, footer.css, modal-auth.css,
-│   │                        # country-modal.css, navigation-chips.css, hero-promo.css
+│   │                        # country-modal.css, navigation-chips.css, hero-promo.css,
+│   │                        # cart-restriction.css
 │   ├── admin*.css          # admin.css, admin-hero-banners.css, admin-order-files.css,
 │   │                        # admin-orders.css
 │   └── [secciones].css     # home, shop, product, product-builder, cart, checkout,
 │                            # login, testimonials, tag-groups, account-downloads,
-│                            # account, coming-soon
+│                            # account
 │
 │   NOTA — css/account.css: hoja de la sección de cuenta completa
 │   (mi-cuenta, edit-account, downloads, orders). Handle 'mu-account',
@@ -461,6 +469,8 @@ muyunicos/ (generatepress-child)
     ├── navigation-chips.js # Navigation chips
     ├── tag-groups.js       # Tag groups
     ├── flexible-price.js   # Flexible price
+    ├── cart-restriction.js # Quita productos físicos del carrito por AJAX
+    ├── digital-variation.js # Autoselección de variación digital en subdominios restringidos
     ├── addon-nombre.js     # Addon nombre
     ├── addon-etiquetas.js  # Addon etiquetas
     ├── testimonials.js     # Testimonials
@@ -742,7 +752,7 @@ HASH GATE EN REBUILDS DE ÍNDICES (anti-purgas-innecesarias)
   · inc/navigation-chips.php — mu_navchips_build_product_index(): bool; compara
     $compact_index contra la option permanente y escribe/purga SOLO si difiere.
     Los transients se refrescan siempre (baratos, evitan expiry → rebuild fantasma).
-  · inc/navigation-chips.php — mu_build_tag_groups_index(): bool; misma comparación
+  · inc/tag-groups.php — mu_build_tag_groups_index(): bool; misma comparación
     vía maybe_serialize(). El índice es determinista (el shuffle interno no afecta
     al output final), por lo que la comparación es estable entre rebuilds.
   · La purga ocurre solo si $index_changed || $groups_changed. Si nada cambió,
@@ -1311,7 +1321,7 @@ HUECOS Y DECISIONES ABIERTAS (2026-10-16, feature 004-country-scope):
 - [ ] checkout.js: libphonenumber-js desde CDN unpkg.com — evaluar auto-host local.
 - [ ] orders-workflow.php: bulk actions Legacy → migrar definitivamente a hooks de HPOS (woocommerce_order_list_table_bulk_actions).
 - [ ] digital-restriction.php: N+1 en display_digital_price_in_catalog — evaluar get_post_meta() directo.
-- [ ] coming-soon.css: archivo deprecado pero presente. Eliminar tras confirmar inactividad.
+- [x] coming-soon.css: archivo deprecado eliminado (sin referencias runtime; el CSS de coming-soon vive inline en `templates/coming-soon.php`). (2026-12-29)
 - [x] ui.php: mu_testimonios_section() — el wp_remote_get a Google Places salió del request de admin: la importación vive en mu_reviews_import_from_google() y corre por tarea programada semanal (mu_reviews_weekly_import) además del enlace manual ?force_reviews=1. (2026-10-16)
 - [ ] Arnés de la feature 005 (login/redirect por idioma): NO está versionado (vivía en %TEMP% y se perdió con la limpieza del temporal). Reconstruirlo con el patrón vigente —módulo real + entorno simulado, versionado en `specs/005-login-language-redirect/harness/`— y actualizar su quickstart, que hoy lo declara como deuda.
 - [ ] js/admin-hero-banners.js: el arnés (specs/008-banners-pildoras-ia/harness/banners-js.js) cubre las funciones puras (clasificarCampos/mensajeTraduccion); el manejo de jQuery (píldoras, puntos, guardado, botón Traducir) sigue siendo verificación manual. Extraer más lógica a funciones puras si vuelve a fallar algo de esa capa.
@@ -1319,7 +1329,7 @@ HUECOS Y DECISIONES ABIERTAS (2026-10-16, feature 004-country-scope):
 - [ ] WAF en el edge: configurar un challenge para requests con `product_tag=` multi-tag provenientes de bots no verificados. Criterio: "que no intenten ninguna combinación de etiquetas en el borde". Implementar en el WAF de la CDN de Hostinger; el edge hoy no lo soporta. OJO: verificar antes que no bloquee a Google (que rastrea combinaciones de etiquetas).
 - [ ] Excepción en el WAF para `meta-webindexer` (crawler de previews de Facebook/WhatsApp) si se desea preservar las preview cards compartidas. Criterio: las previews de enlaces en redes deben seguir renderizando la imagen.
 - [ ] Repositorio de la Calculadora de Stickers: 7 archivos modificados sin commitear, incluido el bundle `calculadora_stickers.js` que se sirve en producción. Mientras no se commiteen, el bundle servido no es reproducible desde su fuente.
-- [ ] `assets/css/main.min.css`: archivo versionado (commit "Add files via upload") que NO está encolado en ningún `wp_enqueue_*` del tema — verificado por grep sobre todo el repo. Es un reset minificado de terceros, así que NO se editó ni se purgó: se excluyó del lint con `files.exclude` en `.vscode/settings.json` para que sus avisos de vendor-prefix no mezclen código propio con código de terceros. Decidir si se borra del repo o se documenta como archivo de respaldo; no se borró por no saber si alguien lo subió a propósito.
+- [x] `assets/css/main.min.css`: archivo versionado que NO estaba encolado en ningún `wp_enqueue_*` del tema — verificado por grep sobre todo el repo. Era un reset minificado de terceros sin referencia runtime; se eliminó del repo y se quitó su exclusión de `.vscode/settings.json` (2026-12-29).
 - [ ] `ui.php`: el `href` del botón AFIP sigue en `http://` porque NO se pudo verificar que `qr.afip.gob.ar` sirva HTTPS con certificado válido (el dominio no responde a clientes automatizados). El `src` de la imagen SÍ se migró a `https://` (verificado: responde 200 con `image/jpeg`). Mientras el `href` sea `http://`, el navegador puede avisar "conexión no segura" al navegar a AFIP. Verificar a mano y migrar a `https://` en cuanto se confirme.
 
 - [ ] Zonas de envío (spec 021): la zona "Nacional" debe ser país AR con Retiro primero, la zona TDF (AR-V) sin métodos (best-effort) y el calculador off; es config manual del mantenedor y, sin ella, el checkout no muestra métodos (2026-11-21).
@@ -1381,9 +1391,9 @@ STACK LOCAL (verificado 2026-10-03):
     · woocommerce-stubs.php NO se autodeclara: hay que pasar los DOS archivos a
       intelephense.stubs (ya están en .vscode/settings.json).
     · Tras descargarlos: recargar la ventana y ejecutar "Intelephense: Index all".
-    · assets/css/main.min.css está excluido con files.exclude: es un reset
-      minificado de terceros, no está encolado en ningún wp_enqueue_* del tema,
-      y sus avisos de vendor-prefix no son código nuestro.
+    · assets/css/main.min.css fue eliminado del repo (2026-12-29): era un reset
+      minificado de terceros sin referencias runtime, y se quitó su exclusión de
+      .vscode/settings.json.
 - PHP local: 8.5.9 (CLI, ZTS) — solo para php -l (§8: producción corre 8.5.4).
 - uv 0.12.3 — con él está instalado specify-cli (uv tool list → specify-cli v1.1.0).
 - specify-cli 1.1.0 (Spec Kit) — %USERPROFILE%\.local\bin\specify.exe.

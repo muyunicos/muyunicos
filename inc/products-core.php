@@ -174,21 +174,3 @@ if ( ! function_exists( 'mu_core_save_order_meta' ) ) {
         }
     }
 }
-
-// ============================================================================
-// 3. CONFIRMACIÓN EN ADMIN
-// ============================================================================
-
-if ( ! function_exists( 'mu_core_admin_notice' ) ) {
-    add_action( 'admin_notices', 'mu_core_admin_notice' );
-    function mu_core_admin_notice() {
-        $screen = get_current_screen();
-        if ( $screen && strpos( $screen->id, 'code-snippets' ) !== false ) {
-            ?>
-            <div class="notice notice-success is-dismissible">
-                <p><strong>✅ Productos Personalizados Core v<?php echo esc_html( MU_CORE_VERSION ); ?> activo</strong><br>Sistema UI centralizado + Lógica Variaciones.</p>
-            </div>
-            <?php
-        }
-    }
-}

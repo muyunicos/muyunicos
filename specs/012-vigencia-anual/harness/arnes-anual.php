@@ -118,6 +118,7 @@ ini_set( 'error_log', $MU_LOG );
 require __DIR__ . '/../../../inc/icons.php';
 
 require __DIR__ . '/../../../inc/hero-banners.php';
+require __DIR__ . '/../../../inc/hero-banners-admin.php';
 
 $GLOBALS['mu_hooks']   = $GLOBALS['mu_hooks'] ?? [];
 $GLOBALS['mu_actions'] = $GLOBALS['mu_actions'] ?? [];

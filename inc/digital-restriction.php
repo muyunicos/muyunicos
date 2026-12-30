@@ -124,7 +124,7 @@ if ( ! class_exists( 'MUYU_Digital_Restriction_System' ) ) {
             
             // ---- Auto-selección Global (Para todos los países) ----
             add_filter( 'woocommerce_product_get_default_attributes', [ $this, 'set_format_default' ], 20, 2 );
-            add_action( 'woocommerce_before_add_to_cart_button', [ $this, 'autoselect_format_variation' ], 5 );
+            add_action( 'wp_enqueue_scripts', [ $this, 'enqueue_digital_variation_assets' ] );
             
             // ---- Variaciones y Precios (Solo en subdominios restringidos) ----
             if ( $this->is_restricted_user() ) {
@@ -1093,83 +1093,30 @@ if ( ! class_exists( 'MUYU_Digital_Restriction_System' ) ) {
             return $price;
         }
         
-        public function autoselect_format_variation() {
-    global $product;
-    if ( ! $product || ! $product->is_type( 'variable' ) ) return;
-    
-    if ( ! $this->is_restricted_user() ) {
-        return;
-    }
-
-    $target_slug = 'digitales'; 
-    ?>
-    <script type="text/javascript">
-    (function($) {
-        'use strict';
-        if ( 'undefined' === typeof $ || ! $.fn ) return;
-        
-        $(document).ready(function() {
-            var $form = $('form.variations_form');
-            if ( ! $form.length ) return;
-
-            var didAutoSelect = false;
-
-            function autoSelectFormatVariation() {
-                if ( didAutoSelect ) return;
-
-                var $select = $form.find('select[name^="attribute_pa_formato"], select[name^="attribute_formato"]');
-                if ( ! $select.length ) return;
-
-                var targetSlug = '<?php echo esc_js( $target_slug ); ?>';
-
-                if ( $select.val() !== targetSlug ) {
-                    $select.val(targetSlug);
-                }
-
-                // Setear ANTES del trigger para bloquear cualquier re-entrada
-                // que WooCommerce pueda causar como respuesta al 'change'
-                didAutoSelect = true;
-
-                $select.trigger('change');
-                $form.trigger('check_variations');
-
-                hideRowAndTable($select, $form);
+        public function enqueue_digital_variation_assets() {
+            if ( ! $this->is_restricted_user() ) {
+                return;
+            }
+            if ( ! function_exists( 'is_product' ) || ! is_product() ) {
+                return;
             }
 
-            function hideRowAndTable($select, $form) {
-                var $row = $select.closest('tr');
-                $row.hide();
-                
-                if ( $form.find('table.variations tr:visible').length === 0 ) {
-                    $form.find('.variations').fadeOut(200);
-                }
-                $form.find('.reset_variations').hide();
+            $product = function_exists( 'wc_get_product' ) ? wc_get_product( get_queried_object_id() ) : null;
+            if ( ! $product || ! $product->is_type( 'variable' ) ) {
+                return;
             }
 
-            // SOLO wc_variation_form — NO bindear woocommerce_update_variation_values
-            // porque ese evento lo dispara WC en respuesta a nuestro trigger('change'),
-            // lo que genera el loop. El flag didAutoSelect es el seguro final.
-            $form.on('wc_variation_form', function() {
-                setTimeout(autoSelectFormatVariation, 100);
-            });
+            $ver = wp_get_theme()->get( 'Version' );
+            $uri = get_stylesheet_directory_uri();
 
-            // Safety net: cubre el caso en que wc_variation_form ya se disparó
-            // antes de nuestro bind (ej: LiteSpeed JS Delay carga tarde el script)
-            setTimeout(autoSelectFormatVariation, 400);
-        });
-    })(jQuery);
-    </script>
-    <style>
-        form.variations_form .variations, form.variations_form tr {
-            transition: opacity 0.2s ease-out;
+            wp_enqueue_script( 'mu-digital-variation', $uri . '/js/digital-variation.js', [ 'jquery' ], $ver, true );
+
+            if ( wp_script_is( 'mu-digital-variation', 'enqueued' ) ) {
+                wp_localize_script( 'mu-digital-variation', 'muDigitalVariation', [
+                    'targetSlug' => 'digitales',
+                ] );
+            }
         }
-        .variations_form .reset_variations {
-            display: none !important;
-            visibility: hidden !important;
-        }
-    </style>
-    <?php
-}
     }
 }
 

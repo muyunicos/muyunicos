@@ -206,151 +206,21 @@ if ( ! function_exists( 'mu_cart_restriction_enqueue' ) ) {
         $ver = wp_get_theme()->get( 'Version' );
         $uri = get_stylesheet_directory_uri();
 
-        // CSS: reutilizar cart.css si ya está cargado, si no agregar estilos inline
-        if ( ! wp_style_is( 'mu-cart', 'enqueued' ) && ! wp_style_is( 'mu-checkout', 'enqueued' ) ) {
-            wp_add_inline_style( 'mu-base', mu_cart_restriction_get_inline_css() );
-        }
+        $style_deps = wp_style_is( 'mu-base', 'registered' ) || wp_style_is( 'mu-base', 'enqueued' ) ? [ 'mu-base' ] : [];
+        wp_enqueue_style( 'mu-cart-restriction', "$uri/css/components/cart-restriction.css", $style_deps, $ver );
 
         // URL del endpoint AJAX (wc_ajax para que WC refresque fragmentos)
         // WC_AJAX es una CLASE de WooCommerce: class_exists() es la guarda correcta.
         // Con function_exists() devolvía false siempre y caía al fallback admin-ajax.
         $ajax_url = class_exists( 'WC_AJAX' ) ? WC_AJAX::get_endpoint( 'mu_remove_physical_products' ) : admin_url( 'admin-ajax.php' );
 
-        // JS: agregar al script del carrito o checkout si existe, si no inline
-        $target_script = wp_script_is( 'mu-cart-js', 'enqueued' ) ? 'mu-cart-js' : ( wp_script_is( 'mu-checkout-js', 'enqueued' ) ? 'mu-checkout-js' : '' );
+        wp_enqueue_script( 'mu-cart-restriction-js', "$uri/js/cart-restriction.js", [ 'jquery' ], $ver, true );
 
-        if ( $target_script ) {
-            wp_add_inline_script( $target_script, mu_cart_restriction_get_inline_js( $ajax_url ), 'after' );
-        } else {
-            wp_add_inline_script( 'jquery', mu_cart_restriction_get_inline_js( $ajax_url ), 'after' );
+        if ( wp_script_is( 'mu-cart-restriction-js', 'enqueued' ) ) {
+            wp_localize_script( 'mu-cart-restriction-js', 'muCartRestriction', [
+                'ajaxUrl' => $ajax_url,
+            ] );
         }
     }
     add_action( 'wp_enqueue_scripts', 'mu_cart_restriction_enqueue', 1000 );
-}
-
-if ( ! function_exists( 'mu_cart_restriction_get_inline_css' ) ) {
-    /**
-     * CSS inline para el aviso (usado cuando cart.css/checkout.css no están cargados).
-     *
-     * @return string
-     */
-    function mu_cart_restriction_get_inline_css() {
-        return '
-.mu-cart-restriction-notice {
-    display: flex;
-    align-items: flex-start;
-    gap: 14px;
-    background: #fff8e6;
-    border: 2px solid #f0ad4e;
-    border-radius: 8px;
-    padding: 16px 18px;
-    margin: 0 0 20px;
-    max-width: 1200px;
-}
-.mu-cart-restriction-icon {
-    flex-shrink: 0;
-    color: #f0ad4e;
-    margin-top: 2px;
-}
-.mu-cart-restriction-content { flex: 1; }
-.mu-cart-restriction-title {
-    display: block;
-    font-size: 1rem;
-    color: #8a6d3b;
-    margin-bottom: 4px;
-}
-.mu-cart-restriction-message {
-    margin: 0 0 12px;
-    color: #6d5a2e;
-    font-size: 0.9rem;
-    line-height: 1.5;
-}
-.mu-cart-restriction-actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 10px;
-    align-items: center;
-}
-.mu-cart-restriction-actions .mu-btn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    padding: 10px 18px;
-    border-radius: 6px;
-    font-size: 0.85rem;
-    font-weight: 600;
-    text-decoration: none;
-    cursor: pointer;
-    border: 2px solid transparent;
-    transition: opacity 0.2s;
-}
-.mu-cart-restriction-actions .mu-btn:hover { opacity: 0.85; }
-.mu-cart-restriction-actions .mu-btn-primary {
-    background: #f0ad4e;
-    color: #fff;
-}
-.mu-cart-restriction-actions .mu-btn-outline {
-    background: transparent;
-    color: #8a6d3b;
-    border-color: #f0ad4e;
-}
-.mu-cart-restriction-remove.is-loading {
-    opacity: 0.6;
-    pointer-events: none;
-}
-@media (max-width: 480px) {
-    .mu-cart-restriction-notice { flex-direction: column; }
-    .mu-cart-restriction-actions { flex-direction: column; align-items: stretch; }
-    .mu-cart-restriction-actions .mu-btn { width: 100%; }
-}
-';
-    }
-}
-
-if ( ! function_exists( 'mu_cart_restriction_get_inline_js' ) ) {
-    /**
-     * JS inline para el botón de remover (usado cuando cart.js/checkout.js no están cargados).
-     *
-     * @return string
-     */
-    function mu_cart_restriction_get_inline_js( $ajax_url = '' ) {
-        $ajax_url = esc_url_raw( $ajax_url ?: ( class_exists( 'WC_AJAX' ) ? WC_AJAX::get_endpoint( 'mu_remove_physical_products' ) : admin_url( 'admin-ajax.php' ) ) );
-        return '
-(function($) {
-    "use strict";
-    if (typeof $ !== "function") return;
-
-    $(document).on("click", ".mu-cart-restriction-remove", function(e) {
-        e.preventDefault();
-        var $btn = $(this);
-        if ($btn.hasClass("is-loading")) return;
-
-        $btn.addClass("is-loading").prop("disabled", true);
-        var nonce = $btn.data("nonce");
-
-        $.ajax({
-            url: "' . $ajax_url . '",
-            type: "POST",
-            data: {
-                action: "mu_remove_physical_products",
-                nonce: nonce
-            },
-            success: function(response) {
-                if (response && response.success) {
-                    // Recargar para refrescar carrito/checkout
-                    window.location.reload();
-                } else {
-                    $btn.removeClass("is-loading").prop("disabled", false);
-                    alert(response && response.data && response.data.message ? response.data.message : "Error al remover productos.");
-                }
-            },
-            error: function() {
-                $btn.removeClass("is-loading").prop("disabled", false);
-                alert("Error de conexión. Intenta de nuevo.");
-            }
-        });
-    });
-})(jQuery);
-';
-    }
 }

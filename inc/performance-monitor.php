@@ -2,11 +2,8 @@
 /**
  * Muy Únicos — Performance Monitoring
  *
- * Sistema básico de monitoreo de rendimiento:
- * - Logging de funciones críticas (geolocalización, AJAX)
- * - Métricas de cache hit rates
- * - Admin dashboard widget con estadísticas
- * - Integración con WordPress debug log
+ * Widget de admin con estadísticas reales (bot-404 y rebuild de índices)
+ * y helpers mínimos de compatibilidad para la instrumentación dormida.
  *
  * @package GeneratePress_Child
  * @since 1.0.0
@@ -21,14 +18,11 @@ if ( ! defined( 'ABSPATH' ) ) exit;
 if ( ! function_exists( 'mu_perf_is_enabled' ) ) {
     /**
      * Verifica si el monitoreo de rendimiento está habilitado
-     * Solo habilitado para admin o si WP_DEBUG está activo
      *
      * @return bool True si el monitoreo está habilitado
      */
     function mu_perf_is_enabled() {
-        // false fijo: el monitoreo queda DORMIDO. Los hooks que emite geo.php
-        // (muyu_geolocation_cache_hit/miss) no tienen efecto mientras siga en false.
-        return false; // current_user_can( 'manage_options' ) || ( defined( 'WP_DEBUG' ) && WP_DEBUG );
+        return false;
     }
 }
 
@@ -46,142 +40,8 @@ if ( ! function_exists( 'mu_perf_log' ) ) {
 
         $timestamp = current_time( 'mysql' );
         $context_str = ! empty( $context ) ? ' ' . json_encode( $context ) : '';
-        
+
         error_log( "[MU-PERF] {$timestamp} - {$message}{$context_str}" );
-    }
-}
-
-// ============================================
-// GEOLOCATION CACHE MONITORING
-// ============================================
-
-if ( ! function_exists( 'mu_monitor_geolocation_cache' ) ) {
-    /**
-     * Monitorea el uso de caché de geolocalización
-     * Rastrea hits, misses y tiempos de respuesta.
-     *
-     * Retorna por referencia para que los contadores persistan entre llamadas.
-     *
-     * @return array Estadísticas de caché
-     */
-    function &mu_monitor_geolocation_cache() {
-        static $cache_stats = [
-            'hits' => 0,
-            'misses' => 0,
-            'cookie_hits' => 0,
-            'transient_hits' => 0,
-            'db_hits' => 0,
-        ];
-
-        return $cache_stats;
-    }
-
-    /**
-     * Registra un hit de caché de geolocalización.
-     * Solo actualiza stats en memoria (para el widget del dashboard).
-     * NO escribe al debug log — evita saturar el servidor con 200+ líneas/segundo.
-     *
-     * @param string $source Fuente del caché ('domain', 'cookie', 'transient', 'db')
-     */
-    function mu_log_geolocation_cache_hit( $source ) {
-        if ( ! mu_perf_is_enabled() ) {
-            return;
-        }
-
-        $stats = &mu_monitor_geolocation_cache();
-        $stats['hits']++;
-        
-        switch ( $source ) {
-            case 'domain':
-                // Los hits por dominio son los más comunes — no tienen contador propio
-                break;
-            case 'cookie':
-                $stats['cookie_hits']++;
-                break;
-            case 'transient':
-                $stats['transient_hits']++;
-                break;
-            case 'db':
-                $stats['db_hits']++;
-                break;
-        }
-    }
-
-    /**
-     * Registra un miss de caché de geolocalización.
-     * Log con rate limiting: máximo 1 línea por minuto para no saturar el log.
-     */
-    function mu_log_geolocation_cache_miss() {
-        if ( ! mu_perf_is_enabled() ) {
-            return;
-        }
-
-        $stats = &mu_monitor_geolocation_cache();
-        $stats['misses']++;
-
-        // Rate limiting: máximo 1 log de miss por minuto
-        static $last_miss_log = 0;
-        if ( ( time() - $last_miss_log ) < MINUTE_IN_SECONDS ) {
-            return;
-        }
-        $last_miss_log = time();
-
-        mu_perf_log( 'Geolocation cache miss', [ 'stats' => $stats ] );
-    }
-}
-
-// ============================================
-// AJAX PERFORMANCE MONITORING
-// ============================================
-
-if ( ! function_exists( 'mu_monitor_ajax_performance' ) ) {
-    /**
-     * Monitorea el rendimiento de llamadas AJAX
-     * Rastrea tiempos de respuesta y frecuencia
-     */
-    function mu_monitor_ajax_performance( $action, $start_time, $success = true ) {
-        if ( ! mu_perf_is_enabled() ) {
-            return;
-        }
-
-        $execution_time = microtime( true ) - $start_time;
-        
-        mu_perf_log( 'AJAX performance', [
-            'action' => $action,
-            'execution_time' => round( $execution_time * 1000, 2 ), // ms
-            'success' => $success,
-            'memory' => memory_get_peak_usage( true )
-        ] );
-
-        // Alerta si el tiempo de ejecución es excesivo
-        if ( $execution_time > 2.0 ) {
-            mu_perf_log( 'SLOW AJAX detected', [
-                'action' => $action,
-                'execution_time' => round( $execution_time * 1000, 2 ) . 'ms'
-            ] );
-        }
-    }
-}
-
-// ============================================
-// RATE LIMITING MONITORING
-// ============================================
-
-if ( ! function_exists( 'mu_monitor_rate_limit' ) ) {
-    /**
-     * Monitorea cuando se activa el rate limiting
-     * Útil para detectar posibles ataques o abusos
-     */
-    function mu_monitor_rate_limit( $action, $ip ) {
-        if ( ! mu_perf_is_enabled() ) {
-            return;
-        }
-
-        mu_perf_log( 'Rate limit triggered', [
-            'action' => $action,
-            'ip' => $ip,
-            'time' => current_time( 'mysql' )
-        ] );
     }
 }
 
@@ -252,10 +112,6 @@ if ( ! function_exists( 'mu_perf_render_dashboard_widget' ) ) {
      * Renderiza el contenido del widget de performance
      */
     function mu_perf_render_dashboard_widget() {
-        $geo_stats = mu_monitor_geolocation_cache();
-        $total_requests = $geo_stats['hits'] + $geo_stats['misses'];
-        $cache_hit_rate = $total_requests > 0 ? round( ( $geo_stats['hits'] / $total_requests ) * 100, 2 ) : 0;
-
         // Estadísticas de bot-404 fast-exit (anti-bots)
         $bot404 = function_exists( 'mu_bot404_get_stats' )
             ? mu_bot404_get_stats()
@@ -285,36 +141,6 @@ if ( ! function_exists( 'mu_perf_render_dashboard_widget' ) ) {
                     <tr>
                         <td><strong>Rebuild Cooldown:</strong></td>
                         <td>1 hour</td>
-                    </tr>
-                </tbody>
-            </table>
-
-            <h3>Geolocation Cache Stats</h3>
-            <table class="wp-list-table widefat fixed striped">
-                <tbody>
-                    <tr>
-                        <td><strong>Total Requests:</strong></td>
-                        <td><?php echo number_format( $total_requests ); ?></td>
-                    </tr>
-                    <tr>
-                        <td><strong>Cache Hit Rate:</strong></td>
-                        <td><?php echo $cache_hit_rate; ?>%</td>
-                    </tr>
-                    <tr>
-                        <td><strong>Cookie Hits:</strong></td>
-                        <td><?php echo number_format( $geo_stats['cookie_hits'] ); ?></td>
-                    </tr>
-                    <tr>
-                        <td><strong>Transient Hits:</strong></td>
-                        <td><?php echo number_format( $geo_stats['transient_hits'] ); ?></td>
-                    </tr>
-                    <tr>
-                        <td><strong>DB Hits:</strong></td>
-                        <td><?php echo number_format( $geo_stats['db_hits'] ); ?></td>
-                    </tr>
-                    <tr>
-                        <td><strong>Cache Misses:</strong></td>
-                        <td><?php echo number_format( $geo_stats['misses'] ); ?></td>
                     </tr>
                 </tbody>
             </table>
@@ -358,10 +184,6 @@ if ( ! function_exists( 'mu_perf_render_dashboard_widget' ) ) {
                     </tr>
                 </tbody>
             </table>
-
-            <p class="description">
-                <em>Stats are for current session only. Check debug.log for detailed performance data.</em>
-            </p>
         </div>
         <style>
             .mu-perf-widget h3 {
@@ -375,21 +197,3 @@ if ( ! function_exists( 'mu_perf_render_dashboard_widget' ) ) {
         <?php
     }
 }
-
-// ============================================
-// INTEGRATION WITH EXISTING FUNCTIONS
-// ============================================
-
-// Hook into geolocation functions for monitoring
-add_action( 'muyu_geolocation_cache_hit', function( $source ) {
-    mu_log_geolocation_cache_hit( $source );
-}, 10, 1 );
-
-add_action( 'muyu_geolocation_cache_miss', function() {
-    mu_log_geolocation_cache_miss();
-});
-
-// Hook into rate limiting for monitoring
-add_action( 'mu_rate_limit_triggered', function( $action, $ip ) {
-    mu_monitor_rate_limit( $action, $ip );
-}, 10, 2 );

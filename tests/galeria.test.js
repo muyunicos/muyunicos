@@ -668,8 +668,17 @@ check('las acciones ganan a .button/.button-primary de WordPress',
     && !/^\.mu-gal-accion \{/m.test(cssCodigo));
 
 /* --- Spec 020: tema `cotizador` (CSS puro) y cromo sin elementos fuera de flujo --- */
-const calculadora = lee('../calculadora/src/core/priceEngine.ts');
-const muGaleria = lee('../calculadora/src/core/muGaleria.ts');
+const rutaCalculadora = path.join(RAIZ, '..', 'calculadora', 'src', 'core');
+const tieneCalculadora = fs.existsSync(path.join(rutaCalculadora, 'priceEngine.ts'))
+    && fs.existsSync(path.join(rutaCalculadora, 'muGaleria.ts'));
+let calculadora = '';
+let muGaleria = '';
+if (tieneCalculadora) {
+    calculadora = lee('../calculadora/src/core/priceEngine.ts');
+    muGaleria = lee('../calculadora/src/core/muGaleria.ts');
+} else {
+    console.log('  GALERIA: pendiente (no hay repo calculadora al lado: checks del motor de promo)');
+}
 const temasCodigo = temas.replace(/\/\*[\s\S]*?\*\//g, '');
 check('el tema cotizador pone el precio del lote y el badge en la misma fila',
     /\[data-mu-tema="cotizador"\] \.mu-gal-precio \{[^}]*grid-column: 1 \/ 3/
@@ -733,10 +742,12 @@ check('la promo del admin tiene tono propio (badge ORO)',
     /\.mu-gal-badge--promo\s*\{[^}]*--mu-gal-oro-bg/.test(cssCodigo)
     && /'promo'/.test(jsCodigo.replace(/[^\x20-\x7e]/g, ' '))
     && /ok = \[[^\]]*'promo'[^\]]*\]/.test(jsCodigo));
-check('la promo se resuelve en el motor (desde + pct)',
-    /promoAplicaA/.test(calculadora)
-    && /ahorroPct/.test(calculadora)
-    && /tono: promo \? 'promo' : 'tienda'/.test(muGaleria));
+if (tieneCalculadora) {
+    check('la promo se resuelve en el motor (desde + pct)',
+        /promoAplicaA/.test(calculadora)
+        && /ahorroPct/.test(calculadora)
+        && /tono: promo \? 'promo' : 'tienda'/.test(muGaleria));
+}
 check('el descuento de la PROMO del admin se pinta en ORO en la celda',
     /mu-gal-item-promo--/.test(jsCodigo)
     && /promoOro/.test(jsCodigo)

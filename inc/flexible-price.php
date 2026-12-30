@@ -272,18 +272,11 @@ if ( ! function_exists( 'mu_flexible_price_cart_ui' ) ) {
 
 if ( ! function_exists( 'mu_ajax_update_flexible_price' ) ) {
     function mu_ajax_update_flexible_price() {
-        $start_time = microtime( true );
         
         check_ajax_referer( 'mu-price-nonce', 'security' );
 
         // Rate limiting: máximo 10 solicitudes por minuto por IP
         if ( ! function_exists( 'mu_ajax_rate_limit_check' ) || ! mu_ajax_rate_limit_check( 'mu_update_custom_price', 10, 60 ) ) {
-            // Hook para rate limit monitoring
-            if ( function_exists( 'do_action' ) ) {
-                $ip = isset( $_SERVER['REMOTE_ADDR'] ) ? sanitize_text_field( $_SERVER['REMOTE_ADDR'] ) : 'unknown';
-                do_action( 'mu_rate_limit_triggered', 'mu_update_custom_price', $ip );
-            }
-            
             wp_send_json_error( array( 'message' => __( 'Demasiadas solicitudes. Por favor, esperá un momento.', 'generatepress-child' ) ) );
         }
 
@@ -291,11 +284,6 @@ if ( ! function_exists( 'mu_ajax_update_flexible_price' ) ) {
         $custom_price  = wc_format_decimal( wp_unslash( $_POST['custom_price'] ?? 0 ) );
 
         if ( (float) $custom_price <= 0 ) {
-            // Performance monitoring
-            if ( function_exists( 'mu_monitor_ajax_performance' ) ) {
-                mu_monitor_ajax_performance( 'mu_update_custom_price', $start_time, false );
-            }
-            
             wp_send_json_error( array( 'message' => __( 'Valor inválido. Ingresá un monto mayor a cero.', 'generatepress-child' ) ) );
         }
 
@@ -306,18 +294,8 @@ if ( ! function_exists( 'mu_ajax_update_flexible_price' ) ) {
             $cart->set_session();
             $cart->calculate_totals();
             
-            // Performance monitoring
-            if ( function_exists( 'mu_monitor_ajax_performance' ) ) {
-                mu_monitor_ajax_performance( 'mu_update_custom_price', $start_time, true );
-            }
-            
             wp_send_json_success();
         } else {
-            // Performance monitoring
-            if ( function_exists( 'mu_monitor_ajax_performance' ) ) {
-                mu_monitor_ajax_performance( 'mu_update_custom_price', $start_time, false );
-            }
-            
             wp_send_json_error( array( 'message' => __( 'Producto no encontrado en el carrito.', 'generatepress-child' ) ) );
         }
     }

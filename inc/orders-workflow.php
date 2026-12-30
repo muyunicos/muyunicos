@@ -13,20 +13,6 @@ if ( ! defined( 'ABSPATH' ) ) {
 // 1. HELPERS
 // ==========================================
 
-if ( ! function_exists( 'muyunicos_is_order_edit_screen' ) ) {
-    /**
-     * Detecta si estamos en la pantalla de edición de pedidos (Compatible Legacy + HPOS).
-     */
-    function muyunicos_is_order_edit_screen() {
-        if ( ! is_admin() ) return false;
-        $screen = get_current_screen();
-        if ( ! $screen ) return false;
-        
-        // IDs: 'shop_order' (Legacy Post Type) o 'woocommerce_page_wc-orders' (HPOS)
-        return in_array( $screen->id, [ 'shop_order', 'woocommerce_page_wc-orders' ], true );
-    }
-}
-
 if ( ! function_exists( 'mu_order_has_virtual_manual_item' ) ) {
     /**
      * Helper: Detecta si un pedido tiene al menos un ítem Virtual NO Descargable (requiere trabajo manual).

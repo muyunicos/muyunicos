@@ -38,7 +38,7 @@ if ( ! function_exists( 'mu_get_tag_groups_index' ) ) {
      *
      * Memcached puede fallar silenciosamente (evicción o límite de tamaño).
      * Si el transient no existe, lee la option permanente escrita por
-     * mu_build_tag_groups_index() en navigation-chips.php.
+     * mu_build_tag_groups_index() en este mismo archivo.
      *
      * @return array|false Índice de grupos o false si no existe.
      */
@@ -53,6 +53,216 @@ if ( ! function_exists( 'mu_get_tag_groups_index' ) ) {
     }
 }
 
+// =========================================================================
+// 2.5 ÍNDICE DE GRUPOS DE ETIQUETAS (INTEGRACIÓN CON TAG-GROUPS)
+// =========================================================================
+
+if ( ! function_exists( 'mu_build_tag_groups_index' ) ) {
+    /**
+     * Construye el índice de grupos de etiquetas para el sistema de tag-groups.
+     *
+     * Formato: "representative_pid:±N:id1,id2,...,idN"
+     *
+     * - representative_pid: el producto más reciente (se muestra como card)
+     * - ±N: signo + indica que el representativo está incluido en los N a mostrar
+     *       signo - indica que el representativo NO está incluido, se muestran otros N
+     * - id1,id2,...,idN: TODOS los IDs de productos del grupo (pre-ordenados por fecha DESC)
+     *
+     * Algoritmo:
+     * 1. Obtiene los productos activos de cada tag (batching de 100, con
+     *    tope de 1.000 por tag para evitar timeouts SQL)
+     * 2. Ordena tags por exclusividad (menos productos = mayor prioridad)
+     * 3. Para cada tag (del más exclusivo al más abundante):
+     *    - Reserva los productos: TODOS si el tag tiene <= 20 productos,
+     *      solo 12 (aleatorios) si tiene más, para no acaparar
+     *    - Los tags menos exclusivos NO podrán usar productos ya reservados
+     *
+     * Solo crea un grupo si tiene al menos 4 productos activos:
+     * - Publicados (post_status = publish)
+     * - Con stock (meta _stock_status = instock)
+     * - Visibles en catálogo (no tienen term exclude-from-catalog)
+     */
+    function mu_build_tag_groups_index(): bool {
+        if ( ! function_exists( 'mu_get_tag_groups_config' ) ) {
+            return false;
+        }
+
+        $config = mu_get_tag_groups_config();
+        if ( empty( $config ) ) {
+            return false;
+        }
+        $groups_index = [];
+        $min_products = 4;
+
+        foreach ( $config as $cat_slug => $tag_slugs ) {
+            $cat = get_term_by( 'slug', $cat_slug, 'product_cat' );
+            if ( ! $cat || is_wp_error( $cat ) ) {
+                continue;
+            }
+            $cat_id = $cat->term_id;
+
+            // --- FASE 1: Obtener los productos activos de cada tag (batching) ---
+            $tag_data = [];
+
+            foreach ( $tag_slugs as $tag_slug ) {
+                $tag = get_term_by( 'slug', $tag_slug, 'product_tag' );
+                if ( ! $tag || is_wp_error( $tag ) ) {
+                    continue;
+                }
+
+                // Batching: nunca usar posts_per_page => -1 (regla del
+                // MIGRATION-GUIDE sección 6). Las consultas masivas sin
+                // límite provocaban timeouts SQL / "Commands out of sync",
+                // devolvían un conjunto vacío y sobrescribían el índice
+                // bueno con vacío (bug de desaparición de grupos).
+                $product_ids = [];
+                $paged       = 1;
+                $max_pages   = 10; // Tope de seguridad: 10 × 100 = 1.000 productos por tag.
+
+                while ( $paged <= $max_pages ) {
+                    $args = [
+                        'post_type'              => 'product',
+                        'post_status'            => 'publish',
+                        'posts_per_page'         => 100,
+                        'paged'                  => $paged,
+                        'orderby'                => 'date',
+                        'order'                  => 'DESC',
+                        'fields'                 => 'ids',
+                        'no_found_rows'          => true,
+                        'update_post_meta_cache' => false,
+                        'update_post_term_cache' => false,
+                        'meta_query'             => [
+                            [
+                                'key'   => '_stock_status',
+                                'value' => 'instock',
+                            ],
+                        ],
+                        'tax_query'              => [
+                            [
+                                'taxonomy' => 'product_cat',
+                                'field'    => 'term_id',
+                                'terms'    => $cat_id,
+                            ],
+                            [
+                                'taxonomy' => 'product_tag',
+                                'field'    => 'term_id',
+                                'terms'    => $tag->term_id,
+                            ],
+                            [
+                                'taxonomy' => 'product_visibility',
+                                'field'    => 'slug',
+                                'terms'    => 'exclude-from-catalog',
+                                'operator' => 'NOT IN',
+                            ],
+                        ],
+                    ];
+
+                    $query    = new WP_Query( $args );
+                    $page_ids = $query->posts;
+
+                    if ( empty( $page_ids ) ) {
+                        break;
+                    }
+
+                    $product_ids = array_merge( $product_ids, $page_ids );
+
+                    // Si la página devolvió menos del límite, no hay más páginas.
+                    if ( count( $page_ids ) < 100 ) {
+                        break;
+                    }
+
+                    $paged++;
+                }
+
+                if ( count( $product_ids ) >= $min_products ) {
+                    $tag_data[ $tag_slug ] = [
+                        'tag'          => $tag,
+                        'all_products' => $product_ids,
+                        'count'        => count( $product_ids ),
+                    ];
+                }
+            }
+
+            if ( empty( $tag_data ) ) {
+                continue;
+            }
+
+            // --- FASE 2: Ordenar tags por exclusividad (menos productos = mayor prioridad) ---
+            uasort( $tag_data, function( $a, $b ) {
+                return $a['count'] - $b['count'];
+            } );
+
+            // --- FASE 3: Construir índice con formato ±N ---
+            // Los tags con menos productos "reservan" los suyos para que no los use nadie más.
+            // Los tags con muchos productos pueden usar cualquier cosa no reservada.
+            $globally_reserved = []; // Productos que NO puede usar ningún tag (son de tags exclusivos)
+            $tag_slugs_ordered = array_keys( $tag_data );
+
+            foreach ( $tag_slugs_ordered as $tag_slug ) {
+                $all_products = $tag_data[ $tag_slug ]['all_products'];
+                $representative_pid = $all_products[0];
+                $total_count = count( $all_products );
+
+                // Si este tag tiene <= 20 productos, reservarlos TODOS (es exclusivo)
+                // Si tiene > 20, solo reservar 12 (deja margen para otros tags)
+                if ( $total_count <= 20 ) {
+                    $reserved = $all_products;
+                } else {
+                    // Reservar solo los primeros 12 (aleatorios) para no acaparar
+                    $shuffled = $all_products;
+                    shuffle( $shuffled );
+                    $reserved = array_slice( $shuffled, 0, 12 );
+                }
+
+                // Agregar a la lista global de reservados
+                foreach ( $reserved as $pid ) {
+                    $globally_reserved[] = $pid;
+                }
+
+                $key = $cat_slug . ':' . $tag_slug;
+
+                // Determinar signo: si el representativo está en los primeros N items a mostrar
+                // Por defecto mostramos 4 items. Si el total es <= 4, el rep está incluido.
+                // Si el total es > 4, el rep NO está incluido (se muestran otros 4).
+                $display_count = min( $total_count, 4 );
+                $sign = ( $total_count <= 4 ) ? '+' : '-';
+
+                // Guardar TODOS los IDs (no solo los reservados) para poder excluir en pre_get_posts
+                $all_ids_str = implode( ',', $all_products );
+
+                // Formato: "representative_pid:±N:id1,id2,...,idN"
+                $groups_index[ $key ] = $representative_pid . ':' . $sign . $display_count . ':' . $all_ids_str;
+            }
+        }
+
+        // [Fix #groups-empty] No sobrescribir el índice bueno con un
+        // resultado vacío. Un rebuild fallido (timeout SQL, "Commands out
+        // of sync", stock que no matchea en el contexto del cron) devuelve []
+        // y DEBE conservar el índice anterior en lugar de destruirlo.
+        if ( empty( $groups_index ) ) {
+            return false;
+        }
+
+        set_transient( 'mu_tag_groups_index', $groups_index, 30 * DAY_IN_SECONDS );
+
+        // [Hash Gate] Respaldo persistente en wp_options (autoload=false)
+        // SOLO si el índice cambió. NOTA: el índice es determinista — el
+        // shuffle() interno solo afecta a $reserved/$globally_reserved,
+        // que NO forman parte del output final (representative_pid:±N:all_ids
+        // ordenados por fecha DESC). Por eso la comparación es estable entre
+        // rebuilds y no genera falsos "cambios".
+        $new_serialized = maybe_serialize( $groups_index );
+        $old_serialized = get_option( '_mu_navchips_permanent_mu_tag_groups_index', '' );
+        $changed        = ( $new_serialized !== $old_serialized );
+
+        if ( $changed ) {
+            update_option( '_mu_navchips_permanent_mu_tag_groups_index', $groups_index, false );
+        }
+
+        return $changed;
+    }
+}
+
 if ( ! function_exists( 'mu_save_tag_groups_config' ) ) {
     /**
      * Guarda la configuración de grupos y programa el rebuild asíncrono.
@@ -60,7 +270,7 @@ if ( ! function_exists( 'mu_save_tag_groups_config' ) ) {
      * El rebuild se delega a WP Cron (+5s) para no bloquear la request
      * del admin. Si el rebuild falla y devuelve un índice vacío, el guard
      * de mu_build_tag_groups_index() conserva el índice anterior (ver
-     * inc/navigation-chips.php).
+     * inc/tag-groups.php).
      *
      * @param array $config Nueva configuración.
      */
@@ -100,38 +310,14 @@ add_action( 'mu_tag_groups_rebuild_hook', 'mu_tag_groups_async_rebuild' );
 // No duplicar aquí — ver MIGRATION-GUIDE.md.
 
 if ( ! function_exists( 'mu_is_product_category' ) ) {
-    /**
-     * Wrapper seguro para is_product_category().
-     * Usa la función global mu_wc_is_product_category() si está disponible.
-     *
-     * @return bool True si es página de categoría de producto, false en caso contrario.
-     */
     function mu_is_product_category() {
-        if ( function_exists( 'mu_wc_is_product_category' ) ) {
-            return mu_wc_is_product_category();
-        }
-        if ( ! function_exists( 'is_product_category' ) ) {
-            return false;
-        }
-        return is_product_category();
+        return function_exists( 'mu_wc_is_product_category' ) ? mu_wc_is_product_category() : false;
     }
 }
 
 if ( ! function_exists( 'mu_is_product_tag' ) ) {
-    /**
-     * Wrapper seguro para is_product_tag().
-     * Usa la función global mu_wc_is_product_tag() si está disponible.
-     *
-     * @return bool True si es página de etiqueta de producto, false en caso contrario.
-     */
     function mu_is_product_tag() {
-        if ( function_exists( 'mu_wc_is_product_tag' ) ) {
-            return mu_wc_is_product_tag();
-        }
-        if ( ! function_exists( 'is_product_tag' ) ) {
-            return false;
-        }
-        return is_product_tag();
+        return function_exists( 'mu_wc_is_product_tag' ) ? mu_wc_is_product_tag() : false;
     }
 }
 
@@ -220,7 +406,7 @@ if ( ! function_exists( 'mu_render_tag_group_admin_switch' ) ) {
         $cat_slug = '';
 
         // CASO 1: Página de categoría con filtro de tag (ej: /stickers/?product_tag=los-simpsons)
-        if ( mu_is_product_category() && isset( $_GET['product_tag'] ) ) {
+        if ( mu_wc_is_product_category() && isset( $_GET['product_tag'] ) ) {
             $current_tags = array_filter( explode( ' ', str_replace( '+', ' ', wp_unslash( $_GET['product_tag'] ) ) ) );
             $tag_slug = sanitize_title( reset( $current_tags ) );
             $cat_obj  = get_queried_object();
@@ -230,7 +416,7 @@ if ( ! function_exists( 'mu_render_tag_group_admin_switch' ) ) {
         }
 
         // CASO 2: Página de tag pura (ej: /etiqueta/los-simpsons/)
-        if ( empty( $tag_slug ) && mu_is_product_tag() ) {
+        if ( empty( $tag_slug ) && mu_wc_is_product_tag() ) {
             $current_tag = get_queried_object();
             if ( $current_tag && isset( $current_tag->slug ) ) {
                 $tag_slug = $current_tag->slug;
@@ -361,7 +547,7 @@ if ( ! function_exists( 'mu_get_random_products_for_tag' ) ) {
         ];
 
         // Si estamos en una categoría específica, filtrar por esa categoría también
-        if ( mu_is_product_category() ) {
+        if ( mu_wc_is_product_category() ) {
             $queried_object = get_queried_object();
             if ( $queried_object && isset( $queried_object->term_id ) ) {
                 $args['tax_query'][] = [
@@ -406,12 +592,12 @@ if ( ! function_exists( 'mu_tag_groups_exclude_group_products' ) ) {
         }
 
         // Solo en páginas de categoría de producto
-        if ( ! mu_is_product_category() ) {
+        if ( ! mu_wc_is_product_category() ) {
             return;
         }
 
         // NO en páginas de tag
-        if ( mu_is_product_tag() ) {
+        if ( mu_wc_is_product_tag() ) {
             return;
         }
 
@@ -504,7 +690,7 @@ if ( ! function_exists( 'mu_tag_groups_is_representative_product' ) ) {
      */
     function mu_tag_groups_is_representative_product( $product_id ) {
         // NO modificar en vista de tag
-        if ( mu_is_product_tag() ) {
+        if ( mu_wc_is_product_tag() ) {
             return null;
         }
 
@@ -513,7 +699,7 @@ if ( ! function_exists( 'mu_tag_groups_is_representative_product' ) ) {
             return null;
         }
 
-        if ( ! mu_is_product_category() ) {
+        if ( ! mu_wc_is_product_category() ) {
             return null;
         }
 
@@ -581,7 +767,7 @@ if ( ! function_exists( 'mu_tag_groups_check_representative_product' ) ) {
         static $mu_current_tag_group_info = null;
 
         // NO modificar en vista de tag
-        if ( mu_is_product_tag() ) {
+        if ( mu_wc_is_product_tag() ) {
             $mu_current_tag_group_info = null;
             return;
         }
@@ -592,7 +778,7 @@ if ( ! function_exists( 'mu_tag_groups_check_representative_product' ) ) {
             return;
         }
 
-        if ( ! mu_is_product_category() || ! $product ) {
+        if ( ! mu_wc_is_product_category() || ! $product ) {
             $mu_current_tag_group_info = null;
             return;
         }

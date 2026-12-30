@@ -91,6 +91,7 @@ function muyu_get_countries_data() {
 require __DIR__ . '/../../../inc/icons.php';
 
 require __DIR__ . '/../../../inc/hero-banners.php';
+require __DIR__ . '/../../../inc/hero-banners-admin.php';
 
 /* Ventanas de referencia (misma zona horaria que el módulo). */
 $t_ene = mktime( 12, 0, 0, 1, 15, 2026 );   // 15/01/2026

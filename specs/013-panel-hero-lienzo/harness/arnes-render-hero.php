@@ -74,6 +74,7 @@ function wp_timezone() { return new DateTimeZone( 'America/Argentina/Buenos_Aire
 function wp_next_scheduled( $h ) { return false; }
 function wp_schedule_single_event( $t, $h, $a = [] ) { return true; }
 function wp_clear_scheduled_hook( $h ) { return true; }
+function attachment_url_to_postid( $url ) { return 0; }
 function has_action( $h ) { return false; }
 function do_action( $h ) {}
 
@@ -111,6 +112,7 @@ require __DIR__ . '/../../../inc/icons.php';
 
 // El módulo real: de acá salen mu_hero_slide_render() y mu_hero_banner_field().
 require __DIR__ . '/../../../inc/hero-banners.php';
+require __DIR__ . '/../../../inc/hero-banners-admin.php';
 
 /* --- Normalización, DOM y helpers ----------------------------------------- */
 function mu_norm( $html ) {
