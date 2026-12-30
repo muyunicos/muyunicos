@@ -153,7 +153,7 @@
         }
 
         $('body').on('click', '.delete-file-btn', function() {
-            if(!confirm('¿Quitar archivo?')) return;
+            if(!confirm('¿Quitar del pedido? El archivo sigue en la biblioteca.')) return;
             var btn = $(this);
             var url = btn.data('url');
             var nonce = muOrderFilesData.nonce;
