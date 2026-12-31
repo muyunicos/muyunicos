@@ -72,6 +72,26 @@ function pendiente(causa) {
         init.ready && !init.detalle && init.panelVisible && !init.v1Visible, JSON.stringify(init));
 
     // 2. Jardín default.
+    // En ficha variable hay que tener un formato con variación válida para desbloquear etapas.
+    let etapasListas = await page.evaluate(() => {
+        const b = document.querySelector('[data-etapa="jardin"]');
+        return !!b && !b.disabled;
+    });
+    if (!etapasListas) {
+        await page.evaluate(() => {
+            const sel = document.getElementById('pa_formato');
+            if (sel) { sel.value = 'impresas'; sel.dispatchEvent(new Event('change', { bubbles: true })); }
+        });
+        await esperar(1500);
+        etapasListas = await page.evaluate(() => {
+            const b = document.querySelector('[data-etapa="jardin"]');
+            return !!b && !b.disabled;
+        });
+    }
+    if (!etapasListas) {
+        await browser.close();
+        pendiente('ficha variable sin variacion Impresas seleccionable para desbloquear etapas');
+    }
     await page.click('[data-etapa="jardin"]');
     await esperar(400);
     const jardin = await page.evaluate(() => {
@@ -95,6 +115,8 @@ function pendiente(causa) {
     chk('Jardín default: botón "Ver y ajustar"', /Ver y ajustar/.test(jardin.ver), jardin.ver);
 
     // 3. Stepper, material, corte y materias.
+    await page.click('[data-linea="cuadernos"] .mu-v2-options-summary');
+    await esperar(250);
     const antesQty = await page.evaluate(() => {
         const el = document.querySelector('[data-linea="cuadernos"] [data-mu-v2-qty]');
         return el ? el.textContent.trim() : '';
@@ -254,6 +276,12 @@ function pendiente(causa) {
                 return { ready: b.classList.contains('mu-v2-ready'), panelVisible: !!p && p.offsetParent !== null };
             });
             chk('formato digitales oculta v2', !digital.ready && !digital.panelVisible, JSON.stringify(digital));
+
+            await page.evaluate(() => {
+                const sel = document.getElementById('pa_formato');
+                if (sel) { sel.value = 'impresas'; sel.dispatchEvent(new Event('change', { bubbles: true })); }
+            });
+            await esperar(1200);
         }
     } else {
         console.log('  info  ficha simple: no hay variaciones para probar');

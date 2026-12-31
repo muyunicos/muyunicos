@@ -360,6 +360,7 @@ body.mu-v2-detalle .mu-v2-volver-wrap :focus-visible {
 .mu-v2-radio-box {
     display: inline-flex;
     align-items: center;
+    flex-wrap: wrap;
     gap: 6px;
     min-height: 44px;
     padding: 6px 12px;
