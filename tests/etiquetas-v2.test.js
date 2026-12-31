@@ -76,23 +76,23 @@ const V2_CONFIG = {
         paso1_titulo: 'Escribí el nombre',
         paso1_label: 'Nombre y apellido',
         paso1_ayuda: 'Se imprime tal cual lo escribís, con acentos y mayúsculas.',
-        paso2_titulo: 'Elegí el pack',
+        paso2_titulo: 'Elegí el kit',
         paso3_titulo: 'Revisá tu kit',
         paso3_ayuda: 'Todo lo marcado va en tu kit. Destildá lo que no quieras.',
         sin_variacion: 'Primero elegí el formato Impresas.',
-        sin_etapa: 'Elegí un pack para ver el detalle.',
+        sin_etapa: 'Elegí un kit para ver el detalle.',
         sin_lineas: 'Elegí al menos una etiqueta para armar tu kit.',
         mas_opciones: '¿Sumamos más etiquetas?',
-        elegir_label: 'Pack a medida',
+        elegir_label: 'Kit a medida',
         elegir_copy: 'Elegís cada etiqueta a mano.',
-        corte_label: 'Cortadas y listas para pegar',
+        corte_label: 'Cortadas y listas para usar',
         corte_ayuda: 'Destildá si las querés cortar vos.',
         materias_label: 'Agregar materias',
         materias_ayuda: 'Una materia por línea.',
         materias_placeholder: 'Ej: Matemática\nLengua',
         materias_vacio: 'Escribí al menos una materia.',
         vinilo_nota: 'Más resistente al agua y a los roces. Se lava a mano con agua fría; no va en lavavajillas.',
-        listas_pegar: 'Listas para pegar',
+        listas_pegar: 'Listas para usar',
         para_cortar: 'Sin cortar',
         sugerir_materias: 'Agregar materias a los cuadernos',
         ver_ajustar: 'Ver y ajustar',
@@ -113,11 +113,12 @@ const V2_CONFIG = {
     etapas: {
         jardin: {
             label: 'Jardín',
-            card_copy: 'Mochila, lonchera y ropa',
-            sugerencia: 'Muchas familias también agregan la mochila y los útiles.',
+            pack_titulo: 'Para la mochila, los tapers y la ropa',
+            pack_descripcion: 'Kit de etiquetas impermeables para vasito, tapers, ropa, mochila y otros elementos personales',
+            sugerencia: 'Muchas familias también agregan etiquetas para útiles y para coser.',
             lineas: {
-                cuadernos: { titulo: 'Tapers, vasos y lonchera', material: 'vinilo', activa: true, qty: 1, min: 1, hint: [12, 24] },
-                ropa_premium: { titulo: 'Ropa clara y oscura', material: null, activa: true, qty: 2, min: 2, hint: [10, 25] },
+                cuadernos: { titulo: 'Para tapers, vasos y objetos', material: 'vinilo', activa: true, qty: 1, min: 1, hint: [12, 24], materias: false },
+                ropa_premium: { titulo: 'Para ropa (planchables)', material: null, activa: true, qty: 2, min: 2, hint: [10, 25] },
                 lapices: { titulo: 'Lápices y crayones', material: 'papel', activa: false, qty: 0, min: 1, hint: [0, 30] },
                 surtidas: { titulo: 'Etiquetas surtidas', material: 'papel', activa: false, qty: 0, min: 1, hint: [0, 40] },
                 tela: { titulo: 'Mochila y campera', material: null, activa: false, qty: 0, min: 1, hint: [0, 5] },
@@ -126,8 +127,9 @@ const V2_CONFIG = {
         },
         primaria: {
             label: 'Primaria',
-            card_copy: 'Cuadernos, lápices y cartuchera',
-            sugerencia: 'Muchas familias también agregan la ropa y la mochila.',
+            pack_titulo: 'Para cuadernos, lápices y cartuchera',
+            pack_descripcion: 'Kit de etiquetas para cuadernos, carpetas, lápices y otros útiles escolares.',
+            sugerencia: 'Muchas familias también agregan etiquetas para la ropa y la mochila.',
             sugerir_materias: true,
             lineas: {
                 cuadernos: { titulo: 'Cuadernos y carpetas', material: 'papel', activa: true, qty: 1, min: 1, hint: [6, 12] },
@@ -139,8 +141,9 @@ const V2_CONFIG = {
         },
         secundaria: {
             label: 'Secundaria',
-            card_copy: 'Cuadernos, lapiceras y botella',
-            sugerencia: 'Muchas familias también agregan la ropa y los lápices.',
+            pack_titulo: 'Para cuadernos, lapiceras y botella',
+            pack_descripcion: 'Kit de etiquetas para cuadernos, carpetas, lapiceras y otros útiles.',
+            sugerencia: 'Muchas familias también agregan etiquetas para la ropa y los lápices.',
             sugerir_materias: true,
             lineas: {
                 cuadernos: { titulo: 'Cuadernos y carpetas', material: 'papel', activa: true, qty: 1, min: 1, hint: [12, 24] },
@@ -149,7 +152,7 @@ const V2_CONFIG = {
                 ropa_premium: { titulo: 'Ropa clara y oscura', material: null, activa: false, qty: 0, min: 1, hint: [0, 10] }
             }
         },
-        elegir: { label: 'Pack a medida', card_copy: 'Elegís cada etiqueta a mano.', sugerencia: '', lineas: {} }
+        elegir: { label: 'Kit a medida', pack_titulo: 'Kit a medida', pack_descripcion: 'Elegís cada etiqueta a mano.', sugerencia: '', lineas: {} }
     },
     lineas: {
         cuadernos: {
@@ -157,7 +160,7 @@ const V2_CONFIG = {
             materiales: { papel: [], vinilo: ['vinilo'] }, material_default: 'papel',
             corte: true, corte_default: true, materias: true,
             medida: '6,5 × 3,5 cm', uso: 'Cuadernos, carpetas, tapers, vasos y lonchera.',
-            presentacion: 'Etiquetas de 6,5 × 3,5 cm con espacio para datos',
+            presentacion: 'Etiquetas de 6,5 × 3,5 cm',
             titulo_default: 'Cuadernos y carpetas', saving_label: 'etiquetas de cuadernos'
         },
         surtidas: {
@@ -165,7 +168,7 @@ const V2_CONFIG = {
             materiales: { papel: [], vinilo: ['vinilo'] }, material_default: 'papel',
             corte: true, corte_default: true, materias: false,
             medida: 'Medidas surtidas', uso: 'Útiles, mochila, botella y cartuchera.',
-            presentacion: 'Mix de 4 tamaños (5 × 3 a 5 × 0,4 cm)',
+            presentacion: 'Etiquetas de 4 tamaños surtidos',
             titulo_default: 'Etiquetas surtidas', saving_label: 'etiquetas surtidas'
         },
         lapices: {
@@ -173,28 +176,28 @@ const V2_CONFIG = {
             materiales: { papel: [] }, material_default: 'papel',
             corte: true, corte_default: true, materias: false,
             medida: '3,5 × 3 cm', uso: 'Lápices, crayones, fibras y lapiceras.',
-            presentacion: '3,5 × 3 cm · nombre doble para ambas caras',
+            presentacion: 'Etiquetas de 3,5 × 3 cm',
             titulo_default: 'Lápices y crayones', saving_label: 'etiquetas para lápices'
         },
         ropa_premium: {
             item: 'plancha_ropa_oscura', unidades: 5, materiales: [], material_fijo: 'Transfer premium',
             corte: false, corte_default: false, materias: false,
             medida: '44 × 18 mm', uso: 'Ropa de algodón clara u oscura.',
-            presentacion: '44 × 18 mm · base blanca',
+            presentacion: 'Etiquetas de 44 × 18 mm',
             titulo_default: 'Ropa clara y oscura', saving_label: 'etiquetas de ropa'
         },
         ropa_clara: {
             item: 'plancha_ropa_clara', unidades: 5, materiales: [], material_fijo: 'Transfer clara',
             corte: false, corte_default: false, materias: false,
             medida: '44 × 18 mm', uso: 'Ropa de algodón clara.',
-            presentacion: '44 × 18 mm · base transparente',
+            presentacion: 'Etiquetas de 44 × 18 mm',
             titulo_default: 'Ropa clara', saving_label: 'etiquetas de ropa'
         },
         tela: {
             item: 'plancha_tela_sintetica', unidades: 5, materiales: [], material_fijo: 'Tela sintética',
             corte: false, corte_default: false, materias: false,
             medida: '48 × 19 mm', uso: 'Mochila, campera o cartuchera.',
-            presentacion: '48 × 19 mm · se cose o se pega',
+            presentacion: 'Etiquetas de 48 × 19 mm',
             titulo_default: 'Mochila y campera', saving_label: 'etiquetas de tela'
         }
     }
@@ -307,6 +310,11 @@ check('Jardín ropa_min 2 se respeta',
 check('Jardín opcionales no se auto-marcan',
     estadoJardin.lapices.activa === false && estadoJardin.surtidas.activa === false
     && estadoJardin.tela.activa === false && estadoJardin.ropa_clara.activa === false);
+check('Jardín cuadernos no permite materias (estado/snapshot)',
+    estadoJardin.cuadernos.materias === false
+    && snapJardin.items.plancha_cuadernos.extras.materias === undefined
+    && puro.materiasPermitidas(V2_CONFIG, 'jardin', 'cuadernos', V2_CONFIG.lineas.cuadernos) === false
+    && puro.materiasPermitidas(V2_CONFIG, 'primaria', 'cuadernos', V2_CONFIG.lineas.cuadernos) === true);
 
 const estadoPrim = puro.presetEtapaAEstado('primaria', V2_CONFIG);
 const snapPrim = puro.snapshotDesdeLineas('primaria', estadoPrim, V2_CONFIG);
@@ -345,9 +353,8 @@ check('material papel -> vinilo extra inactivo',
     snapTodas.items.plancha_cuadernos.extras.vinilo.active === false);
 check('corte destildado -> extra corte inactivo',
     snapTodas.items.plancha_cuadernos.extras.corte.active === false);
-check('materias con texto -> activo + texto',
-    snapTodas.items.plancha_cuadernos.extras.materias.active === true
-    && snapTodas.items.plancha_cuadernos.extras.materias.textValue === 'Matemática\nLengua');
+check('Jardín no envía extra de materias aunque el estado lo pida',
+    snapTodas.items.plancha_cuadernos.extras.materias === undefined);
 check('surtidas vinilo qty 1',
     snapTodas.items.plancha_surtidas.extras.vinilo.active === true
     && snapTodas.items.plancha_surtidas.extras.vinilo.qty === 1);
@@ -363,15 +370,18 @@ const conMaterias = Object.assign({}, estadosLineas, {
 const sinTexto = Object.assign({}, estadosLineas, {
     cuadernos: Object.assign({}, estadosLineas.cuadernos, { materias: true, textoMaterias: '   \n  ' })
 });
-check('materias con texto se envía activo',
-    puro.snapshotDesdeLineas('jardin', conMaterias, V2_CONFIG).items.plancha_cuadernos.extras.materias.active === true);
-check('materias con solo espacios/vacío NO se envía activo',
-    puro.snapshotDesdeLineas('jardin', sinTexto, V2_CONFIG).items.plancha_cuadernos.extras.materias.active === false
-    && puro.snapshotDesdeLineas('jardin', sinTexto, V2_CONFIG).items.plancha_cuadernos.extras.materias.textValue === '');
-check('vaciar el texto quita el extra activo',
-    puro.snapshotDesdeLineas('jardin', Object.assign({}, sinTexto, {
+check('materias con texto se envía activo (Primaria)',
+    puro.snapshotDesdeLineas('primaria', conMaterias, V2_CONFIG).items.plancha_cuadernos.extras.materias.active === true
+    && puro.snapshotDesdeLineas('primaria', conMaterias, V2_CONFIG).items.plancha_cuadernos.extras.materias.textValue === 'Matemática');
+check('materias con solo espacios/vacío NO se envía activo (Primaria)',
+    puro.snapshotDesdeLineas('primaria', sinTexto, V2_CONFIG).items.plancha_cuadernos.extras.materias.active === false
+    && puro.snapshotDesdeLineas('primaria', sinTexto, V2_CONFIG).items.plancha_cuadernos.extras.materias.textValue === '');
+check('vaciar el texto quita el extra activo (Primaria)',
+    puro.snapshotDesdeLineas('primaria', Object.assign({}, sinTexto, {
         cuadernos: Object.assign({}, estadosLineas.cuadernos, { materias: true, textoMaterias: '' })
     }), V2_CONFIG).items.plancha_cuadernos.extras.materias.active === false);
+check('Jardín ignora materias en snapshot aunque tengan texto',
+    puro.snapshotDesdeLineas('jardin', conMaterias, V2_CONFIG).items.plancha_cuadernos.extras.materias === undefined);
 
 /* ==================== 4. Unidades visibles ==================== */
 console.log('== Unidades visibles ==');
@@ -457,8 +467,8 @@ variantesQty.forEach((v) => {
 });
 
 // Materias: +$1000 fijo solo con texto; mismo criterio que v1 con extra activo
-const conMatSnap = puro.snapshotDesdeLineas('jardin', conMaterias, V2_CONFIG);
-const sinMatSnap = puro.snapshotDesdeLineas('jardin', sinTexto, V2_CONFIG);
+const conMatSnap = puro.snapshotDesdeLineas('primaria', conMaterias, V2_CONFIG);
+const sinMatSnap = puro.snapshotDesdeLineas('primaria', sinTexto, V2_CONFIG);
 const totConMat = puro.calcularTotales(conMatSnap, MU_CONFIG);
 const totSinMat = puro.calcularTotales(sinMatSnap, MU_CONFIG);
 check('materias con texto suma exactamente $1000 fijo',
@@ -494,11 +504,18 @@ check('reverso deja inactivas las líneas no seleccionadas',
 const muStateTodas = { mode: 'personalizar', items: snapTodas.items, packQty: 0, packRopa: {} };
 const revTodas = puro.mapearEstadoMu(muStateTodas, V2_CONFIG, 'jardin');
 check('reverso de todas las líneas (jardín)', revTodas.ok === true);
-check('reverso conserva materias y corte/vinilo',
-    revTodas.lineas.cuadernos.materias === true
-    && revTodas.lineas.cuadernos.textoMaterias === 'Matemática\nLengua'
+check('reverso Jardín ignora materias (override) y conserva corte/vinilo',
+    revTodas.lineas.cuadernos.materias === false
+    && revTodas.lineas.cuadernos.textoMaterias === ''
     && revTodas.lineas.cuadernos.corte === false
     && revTodas.lineas.surtidas.material === 'vinilo');
+
+const muStatePrim = { mode: 'personalizar', items: conMatSnap.items, packQty: 0, packRopa: {} };
+const revPrim = puro.mapearEstadoMu(muStatePrim, V2_CONFIG, 'primaria');
+check('reverso Primaria conserva materias y texto',
+    revPrim.ok === true && revPrim.etapa === 'primaria'
+    && revPrim.lineas.cuadernos.materias === true
+    && revPrim.lineas.cuadernos.textoMaterias === 'Matemática');
 
 check('Super Pack no es representable',
     puro.mapearEstadoMu({ mode: 'super_pack', items: {}, packQty: 1, packRopa: {} }, V2_CONFIG, 'jardin').ok === false);
@@ -508,10 +525,16 @@ check('Elegir Cant. (mode custom) no es representable',
         items: { plancha_cuadernos: { qty: 1, extras: { corte: { active: true, mode: 'custom', qty: 1 } } } },
         packQty: 0, packRopa: {}
     }, V2_CONFIG, 'jardin').ok === false);
-check('materias activas sin texto no son representables',
+check('materias activas sin texto no son representables (Primaria)',
     puro.mapearEstadoMu({
         mode: 'personalizar',
         items: { plancha_cuadernos: { qty: 1, extras: { materias: { active: true, mode: 'all', qty: 1, isText: true, textValue: '  ' } } } },
+        packQty: 0, packRopa: {}
+    }, V2_CONFIG, 'primaria').ok === false);
+check('Jardín no acepta extra de materias al reverso',
+    puro.mapearEstadoMu({
+        mode: 'personalizar',
+        items: { plancha_cuadernos: { qty: 1, extras: { materias: { active: true, mode: 'all', qty: 1, isText: true, textValue: 'Lengua' } } } },
         packQty: 0, packRopa: {}
     }, V2_CONFIG, 'jardin').ok === false);
 check('ítem desconocido no es representable',
@@ -718,7 +741,7 @@ check('JS: validadores puros paso1/2/3 y detalle sale por stepper',
     && /function paso3Valido/.test(jsSinCom)
     && /function salirDetalleAPaso/.test(jsSinCom)
     && /mapearEstadoMu\(global\.MU && global\.MU\.state, cfg, state\.etapa\)/.test(jsSinCom));
-check('JS: Pack a medida se selecciona habilitado y recién avanza con Siguiente',
+check('JS: Kit a medida se selecciona habilitado y recién avanza con Siguiente',
     /function seleccionarPack/.test(jsSinCom)
     && /seleccionarPack\(slug\)/.test(jsSinCom)
     && /state\.etapa = 'elegir'/.test(jsSinCom)
@@ -746,6 +769,23 @@ check('JS: renderTodo preserva el scroll de la ventana',
 check('PHP: copy v2 sin 2x1.5, /u, opt. ni Elegir yo',
     !/2x1\.5/.test(phpSinCom) && !/\/u'/.test(phpSinCom)
     && !/materias opt\./.test(phpSinCom) && !/Elegir yo/.test(phpSinCom));
+check('JS: copy de líneas sin uso ni medida duplicada',
+    !/mu-v2-line-uso/.test(jsSinCom) && !/mu-v2-line-medida/.test(jsSinCom)
+    && /def\.presentacion/.test(jsSinCom) && !/textoUso\(def\.uso\)/.test(jsSinCom));
+check('JS: etiquetaMaterial usa Vinilo (impermeable)',
+    /Vinilo \(impermeable\)/.test(jsSinCom) && !/Vinilo \(agua fría\)/.test(jsSinCom));
+check('JS: detalle de kit pinta pack_titulo y pack_descripcion sin sugerencia',
+    /et\.pack_titulo/.test(jsSinCom) && /et\.pack_descripcion/.test(jsSinCom)
+    && /mu-v2-pack-descripcion/.test(jsSinCom) && !/mu-v2-pack-sugerencia/.test(jsSinCom));
+check('JS: materias respeta override por etapa',
+    /function materiasPermitidas/.test(jsSinCom)
+    && /materiasPermitidas\(config, etapa, id, def\)/.test(jsSinCom)
+    && /materiasPermitidas\(cfg, state\.etapa, id, def\)/.test(jsSinCom)
+    && /materiasPermitidas\(config, etapa, lineaId, ldef\)/.test(jsSinCom));
+check('JS: fallback de copy sin pack ni pegar',
+    /Elegí un kit para ver el detalle\./.test(jsSinCom)
+    && /Listas para usar/.test(jsSinCom)
+    && !/Listas para pegar/.test(jsSinCom) && !/Elegí un pack/.test(jsSinCom));
 check('PHP: render pasos 2/3 con títulos y ayuda',
     /mu-v2-step-title/.test(phpSinCom) && /mu-v2-step-help/.test(phpSinCom)
     && /paso2_titulo/.test(phpSinCom) && /paso3_titulo/.test(phpSinCom)
@@ -772,11 +812,11 @@ check('PHP: paso 2 con fieldset, cards solo título y detalle de pack',
     /class="mu-v2-paso mu-v2-paso-2"/.test(php)
     && /id="mu-v2-pack-detalle"/.test(php)
     && !/mu-v2-etapa-copy/.test(php));
-check('PHP: etapas con 3 niveles y A medida separado como Pack a medida',
+check('PHP: etapas con 3 niveles y A medida separado como Kit a medida',
     /mu-v2-etapa--elegir/.test(phpSinCom) && /data-etapa="elegir"/.test(phpSinCom)
     && /'elegir' === \$slug/.test(phpSinCom)
-    && /'elegir_label'\s*=>\s*'Pack a medida'/.test(phpSinCom)
-    && /'label'\s*=>\s*'Pack a medida'/.test(phpSinCom));
+    && /'elegir_label'\s*=>\s*'Kit a medida'/.test(phpSinCom)
+    && /'label'\s*=>\s*'Kit a medida'/.test(phpSinCom));
 check('PHP: cache-bust de assets v2 con filemtime y fallback',
     /filemtime\( \$js_path \)/.test(phpSinCom) && /filemtime\( \$css_path \)/.test(phpSinCom)
     && /MU_CORE_VERSION/.test(phpSinCom));
@@ -884,6 +924,24 @@ check('CSS: bloque de detalle de pack y botón primario >=44px',
     && /\.mu-v2-pack-copy/.test(cssSinCom)
     && /\.mu-v2-btn-pri/.test(cssSinCom)
     && /\.mu-v2-btn-pri:disabled[\s\S]*?opacity: 0\.4/.test(cssSinCom));
+check('CSS: tarjetas de etapa centradas y uniformes',
+    /\.mu-v2-etapa \{[\s\S]*?align-items: center;[\s\S]*?justify-content: center;[\s\S]*?text-align: center;/.test(cssSinCom)
+    && /\.mu-v2-etapa \{[\s\S]*?min-height: 88px;/.test(cssSinCom)
+    && /\.mu-v2-etapa\.active \.mu-v2-etapa-titulo \{ color: var\(--v2-accent\); \}/.test(cssSinCom));
+check('CSS: botón primario centrado, píldora, ancho completo y sombra',
+    /\.mu-v2-btn-pri[\s\S]*?width: 100%;[\s\S]*?border-radius: 999px;[\s\S]*?box-shadow:/.test(cssSinCom)
+    && /\.mu-v2-btn-pri:disabled[\s\S]*?box-shadow: none;/.test(cssSinCom));
+check('CSS: stepper circular con borde de acento y hover de relleno',
+    /\.mu-v2-step \{[\s\S]*?width: 44px;[\s\S]*?height: 44px;[\s\S]*?border: 2px solid var\(--v2-accent\);[\s\S]*?border-radius: 999px;[\s\S]*?background: #fff;/.test(cssSinCom)
+    && /\.mu-v2-step:hover:not\(:disabled\) \{[\s\S]*?background: var\(--v2-accent\);[\s\S]*?color: #fff;/.test(cssSinCom));
+check('CSS: summary de opciones en píldora centrado con chevron',
+    /\.mu-v2-options-summary \{[\s\S]*?justify-content: center;[\s\S]*?border-radius: 999px;/.test(cssSinCom)
+    && /\.mu-v2-options-summary::after/.test(cssSinCom));
+check('CSS: sin estilos de uso ni medida de línea',
+    !/\.mu-v2-line-uso/.test(cssSinCom) && !/\.mu-v2-line-medida/.test(cssSinCom));
+check('CSS: detalle de kit con título 18px y descripción muted',
+    /\.mu-v2-pack-copy[\s\S]*?font-size: 18px;/.test(cssSinCom)
+    && /\.mu-v2-pack-descripcion \{ color: var\(--v2-muted\); \}/.test(cssSinCom));
 check('CSS: tokens y foco incluyen el stepper fuera de .mu-v2',
     /\.mu-v2-steps,\s*\nbody\.mu-v2-ready #mu-nombre-container/.test(cssSinCom)
     && /\.mu-v2-steps :focus-visible/.test(cssSinCom)
@@ -942,14 +1000,16 @@ if (phpRun.error && phpRun.error.code === 'ENOENT') {
         const etapasCopyOk = Object.keys(V2_CONFIG.etapas).every((slug) => {
             const f = V2_CONFIG.etapas[slug];
             const p = etapasPhp[slug] || {};
-            if (p.label !== f.label || p.card_copy !== f.card_copy || p.sugerencia !== f.sugerencia) {
+            if (p.label !== f.label || p.pack_titulo !== f.pack_titulo
+                || p.pack_descripcion !== f.pack_descripcion || p.sugerencia !== f.sugerencia) {
                 return false;
             }
             const fPreset = f.lineas || {};
             const pPreset = p.lineas || {};
-            return Object.keys(fPreset).every((id) => (pPreset[id] || {}).titulo === fPreset[id].titulo);
+            return Object.keys(fPreset).every((id) => (pPreset[id] || {}).titulo === fPreset[id].titulo
+                && !!(pPreset[id] || {}).materias === !!fPreset[id].materias);
         });
-        check('config PHP etapas label/card_copy/sugerencia/titulos = fixture', etapasCopyOk);
+        check('config PHP etapas label/pack_titulo/pack_descripcion/sugerencia/titulos/materias = fixture', etapasCopyOk);
 
         const lineasCopyOk = Object.keys(V2_CONFIG.lineas).every((id) => {
             const f = V2_CONFIG.lineas[id];
@@ -969,9 +1029,9 @@ if (phpRun.error && phpRun.error.code === 'ENOENT') {
         check('config v2 sin preview_nota y con títulos sin prefijo de paso',
             !Object.prototype.hasOwnProperty.call(cfgPhp.textos, 'preview_nota')
             && cfgPhp.textos.paso1_titulo === 'Escribí el nombre'
-            && cfgPhp.textos.paso2_titulo === 'Elegí el pack'
+            && cfgPhp.textos.paso2_titulo === 'Elegí el kit'
             && cfgPhp.textos.paso3_titulo === 'Revisá tu kit'
-            && cfgPhp.textos.sin_etapa === 'Elegí un pack para ver el detalle.');
+            && cfgPhp.textos.sin_etapa === 'Elegí un kit para ver el detalle.');
         check('config v2 incluye claves nuevas de pasos y opciones',
             ['paso_1', 'paso_2', 'paso_3', 'siguiente', 'paso1_titulo', 'paso1_label',
                 'paso1_ayuda', 'paso2_titulo', 'paso3_titulo', 'paso3_ayuda', 'sin_lineas',
@@ -979,9 +1039,11 @@ if (phpRun.error && phpRun.error.code === 'ENOENT') {
                 'opciones_material_corte', 'opciones_material_corte_materias',
                 'opciones_corte', 'opciones_materias', 'opciones_material']
                 .every((k) => typeof cfgPhp.textos[k] === 'string' && cfgPhp.textos[k].length > 0));
-        check('config v2 elegir label y etapa son Pack a medida',
-            cfgPhp.textos.elegir_label === 'Pack a medida'
-            && cfgPhp.etapas.elegir.label === 'Pack a medida');
+        check('config v2 elegir label y etapa son Kit a medida',
+            cfgPhp.textos.elegir_label === 'Kit a medida'
+            && cfgPhp.etapas.elegir.label === 'Kit a medida'
+            && cfgPhp.etapas.elegir.pack_titulo === 'Kit a medida'
+            && cfgPhp.etapas.elegir.pack_descripcion === 'Elegís cada etiqueta a mano.');
     }
 }
 

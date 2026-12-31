@@ -40,23 +40,23 @@ if ( ! function_exists( 'mu_etiquetas_v2_get_config' ) ) {
                 'paso1_titulo'                     => 'Escribí el nombre',
                 'paso1_label'                      => 'Nombre y apellido',
                 'paso1_ayuda'                      => 'Se imprime tal cual lo escribís, con acentos y mayúsculas.',
-                'paso2_titulo'                     => 'Elegí el pack',
+                'paso2_titulo'                     => 'Elegí el kit',
                 'paso3_titulo'                     => 'Revisá tu kit',
                 'paso3_ayuda'                      => 'Todo lo marcado va en tu kit. Destildá lo que no quieras.',
                 'sin_variacion'                    => 'Primero elegí el formato Impresas.',
-                'sin_etapa'                        => 'Elegí un pack para ver el detalle.',
+                'sin_etapa'                        => 'Elegí un kit para ver el detalle.',
                 'sin_lineas'                       => 'Elegí al menos una etiqueta para armar tu kit.',
                 'mas_opciones'                     => '¿Sumamos más etiquetas?',
-                'elegir_label'                     => 'Pack a medida',
+                'elegir_label'                     => 'Kit a medida',
                 'elegir_copy'                      => 'Elegís cada etiqueta a mano.',
-                'corte_label'                      => 'Cortadas y listas para pegar',
+                'corte_label'                      => 'Cortadas y listas para usar',
                 'corte_ayuda'                      => 'Destildá si las querés cortar vos.',
                 'materias_label'                   => 'Agregar materias',
                 'materias_ayuda'                   => 'Una materia por línea.',
                 'materias_placeholder'             => "Ej: Matemática\nLengua",
                 'materias_vacio'                   => 'Escribí al menos una materia.',
                 'vinilo_nota'                      => 'Más resistente al agua y a los roces. Se lava a mano con agua fría; no va en lavavajillas.',
-                'listas_pegar'                     => 'Listas para pegar',
+                'listas_pegar'                     => 'Listas para usar',
                 'para_cortar'                      => 'Sin cortar',
                 'sugerir_materias'                 => 'Agregar materias a los cuadernos',
                 'ver_ajustar'                      => 'Ver y ajustar',
@@ -76,20 +76,22 @@ if ( ! function_exists( 'mu_etiquetas_v2_get_config' ) ) {
             ],
             'etapas' => [
                 'jardin' => [
-                    'label'      => 'Jardín',
-                    'card_copy'  => 'Mochila, lonchera y ropa',
-                    'sugerencia' => 'Muchas familias también agregan la mochila y los útiles.',
-                    'lineas'     => [
+                    'label'            => 'Jardín',
+                    'pack_titulo'      => 'Para la mochila, los tapers y la ropa',
+                    'pack_descripcion' => 'Kit de etiquetas impermeables para vasito, tapers, ropa, mochila y otros elementos personales',
+                    'sugerencia'       => 'Muchas familias también agregan etiquetas para útiles y para coser.',
+                    'lineas'           => [
                         'cuadernos' => [
-                            'titulo'   => 'Tapers, vasos y lonchera',
+                            'titulo'   => 'Para tapers, vasos y objetos',
                             'material' => 'vinilo',
                             'activa'   => true,
                             'qty'      => 1,
                             'min'      => 1,
                             'hint'     => [ 12, 24 ],
+                            'materias' => false,
                         ],
                         'ropa_premium' => [
-                            'titulo'   => 'Ropa clara y oscura',
+                            'titulo'   => 'Para ropa (planchables)',
                             'material' => null,
                             'activa'   => true,
                             'qty'      => 2,
@@ -131,11 +133,12 @@ if ( ! function_exists( 'mu_etiquetas_v2_get_config' ) ) {
                     ],
                 ],
                 'primaria' => [
-                    'label'      => 'Primaria',
-                    'card_copy'  => 'Cuadernos, lápices y cartuchera',
-                    'sugerencia' => 'Muchas familias también agregan la ropa y la mochila.',
+                    'label'            => 'Primaria',
+                    'pack_titulo'      => 'Para cuadernos, lápices y cartuchera',
+                    'pack_descripcion' => 'Kit de etiquetas para cuadernos, carpetas, lápices y otros útiles escolares.',
+                    'sugerencia'       => 'Muchas familias también agregan etiquetas para la ropa y la mochila.',
                     'sugerir_materias' => true,
-                    'lineas'     => [
+                    'lineas'           => [
                         'cuadernos' => [
                             'titulo'   => 'Cuadernos y carpetas',
                             'material' => 'papel',
@@ -179,11 +182,12 @@ if ( ! function_exists( 'mu_etiquetas_v2_get_config' ) ) {
                     ],
                 ],
                 'secundaria' => [
-                    'label'      => 'Secundaria',
-                    'card_copy'  => 'Cuadernos, lapiceras y botella',
-                    'sugerencia' => 'Muchas familias también agregan la ropa y los lápices.',
+                    'label'            => 'Secundaria',
+                    'pack_titulo'      => 'Para cuadernos, lapiceras y botella',
+                    'pack_descripcion' => 'Kit de etiquetas para cuadernos, carpetas, lapiceras y otros útiles.',
+                    'sugerencia'       => 'Muchas familias también agregan etiquetas para la ropa y los lápices.',
                     'sugerir_materias' => true,
-                    'lineas'     => [
+                    'lineas'           => [
                         'cuadernos' => [
                             'titulo'   => 'Cuadernos y carpetas',
                             'material' => 'papel',
@@ -219,10 +223,11 @@ if ( ! function_exists( 'mu_etiquetas_v2_get_config' ) ) {
                     ],
                 ],
                 'elegir' => [
-                    'label'      => 'Pack a medida',
-                    'card_copy'  => 'Elegís cada etiqueta a mano.',
-                    'sugerencia' => '',
-                    'lineas'     => [],
+                    'label'            => 'Kit a medida',
+                    'pack_titulo'      => 'Kit a medida',
+                    'pack_descripcion' => 'Elegís cada etiqueta a mano.',
+                    'sugerencia'       => '',
+                    'lineas'           => [],
                 ],
             ],
             'lineas' => [
@@ -236,7 +241,7 @@ if ( ! function_exists( 'mu_etiquetas_v2_get_config' ) ) {
                     'materias'        => true,
                     'medida'          => '6,5 × 3,5 cm',
                     'uso'             => 'Cuadernos, carpetas, tapers, vasos y lonchera.',
-                    'presentacion'    => 'Etiquetas de 6,5 × 3,5 cm con espacio para datos',
+                    'presentacion'    => 'Etiquetas de 6,5 × 3,5 cm',
                     'titulo_default'  => 'Cuadernos y carpetas',
                     'saving_label'    => 'etiquetas de cuadernos',
                 ],
@@ -250,7 +255,7 @@ if ( ! function_exists( 'mu_etiquetas_v2_get_config' ) ) {
                     'materias'        => false,
                     'medida'          => 'Medidas surtidas',
                     'uso'             => 'Útiles, mochila, botella y cartuchera.',
-                    'presentacion'    => 'Mix de 4 tamaños (5 × 3 a 5 × 0,4 cm)',
+                    'presentacion'    => 'Etiquetas de 4 tamaños surtidos',
                     'titulo_default'  => 'Etiquetas surtidas',
                     'saving_label'    => 'etiquetas surtidas',
                 ],
@@ -265,7 +270,7 @@ if ( ! function_exists( 'mu_etiquetas_v2_get_config' ) ) {
                     'materias'        => false,
                     'medida'          => '3,5 × 3 cm',
                     'uso'             => 'Lápices, crayones, fibras y lapiceras.',
-                    'presentacion'    => '3,5 × 3 cm · nombre doble para ambas caras',
+                    'presentacion'    => 'Etiquetas de 3,5 × 3 cm',
                     'titulo_default'  => 'Lápices y crayones',
                     'saving_label'    => 'etiquetas para lápices',
                 ],
@@ -279,7 +284,7 @@ if ( ! function_exists( 'mu_etiquetas_v2_get_config' ) ) {
                     'materias'        => false,
                     'medida'          => '44 × 18 mm',
                     'uso'             => 'Ropa de algodón clara u oscura.',
-                    'presentacion'    => '44 × 18 mm · base blanca',
+                    'presentacion'    => 'Etiquetas de 44 × 18 mm',
                     'titulo_default'  => 'Ropa clara y oscura',
                     'saving_label'    => 'etiquetas de ropa',
                 ],
@@ -293,7 +298,7 @@ if ( ! function_exists( 'mu_etiquetas_v2_get_config' ) ) {
                     'materias'        => false,
                     'medida'          => '44 × 18 mm',
                     'uso'             => 'Ropa de algodón clara.',
-                    'presentacion'    => '44 × 18 mm · base transparente',
+                    'presentacion'    => 'Etiquetas de 44 × 18 mm',
                     'titulo_default'  => 'Ropa clara',
                     'saving_label'    => 'etiquetas de ropa',
                 ],
@@ -307,7 +312,7 @@ if ( ! function_exists( 'mu_etiquetas_v2_get_config' ) ) {
                     'materias'        => false,
                     'medida'          => '48 × 19 mm',
                     'uso'             => 'Mochila, campera o cartuchera.',
-                    'presentacion'    => '48 × 19 mm · se cose o se pega',
+                    'presentacion'    => 'Etiquetas de 48 × 19 mm',
                     'titulo_default'  => 'Mochila y campera',
                     'saving_label'    => 'etiquetas de tela',
                 ],
@@ -514,7 +519,7 @@ if ( ! function_exists( 'mu_etiquetas_v2_render_panel' ) ) {
                 <div class="mu-v2-aviso" id="mu-v2-aviso" role="status" hidden></div>
                 <fieldset class="mu-v2-etapas-field">
                     <legend class="mu-v2-visually-hidden">Nivel</legend>
-                    <h3 class="mu-v2-step-title"><?php echo esc_html( $textos['paso2_titulo'] ?? 'Elegí el pack' ); ?></h3>
+                    <h3 class="mu-v2-step-title"><?php echo esc_html( $textos['paso2_titulo'] ?? 'Elegí el kit' ); ?></h3>
                     <div class="mu-v2-etapas" id="mu-v2-etapas">
                         <?php foreach ( $etapas as $slug => $etapa ) : ?>
                             <?php if ( 'elegir' === $slug ) { continue; } ?>
@@ -525,8 +530,7 @@ if ( ! function_exists( 'mu_etiquetas_v2_render_panel' ) ) {
                     </div>
                     <?php
                     $elegir = isset( $etapas['elegir'] ) ? $etapas['elegir'] : [];
-                    $elegir_label = isset( $elegir['label'] ) ? $elegir['label'] : ( $textos['elegir_label'] ?? 'Pack a medida' );
-                    $elegir_copy = isset( $elegir['card_copy'] ) ? $elegir['card_copy'] : ( $textos['elegir_copy'] ?? '' );
+                    $elegir_label = isset( $elegir['label'] ) ? $elegir['label'] : ( $textos['elegir_label'] ?? 'Kit a medida' );
                     ?>
                     <button type="button" class="mu-v2-etapa mu-v2-etapa--elegir" data-etapa="elegir" aria-pressed="false">
                         <span class="mu-v2-etapa-titulo"><?php echo esc_html( $elegir_label ); ?></span>
@@ -534,7 +538,7 @@ if ( ! function_exists( 'mu_etiquetas_v2_render_panel' ) ) {
                 </fieldset>
 
                 <div class="mu-v2-pack-detalle" id="mu-v2-pack-detalle" aria-live="polite">
-                    <p class="mu-v2-pack-detalle-vacio"><?php echo esc_html( $textos['sin_etapa'] ?? 'Elegí un pack para ver el detalle.' ); ?></p>
+                    <p class="mu-v2-pack-detalle-vacio"><?php echo esc_html( $textos['sin_etapa'] ?? 'Elegí un kit para ver el detalle.' ); ?></p>
                 </div>
 
                 <div class="mu-v2-acciones">

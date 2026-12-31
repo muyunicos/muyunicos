@@ -106,8 +106,8 @@ function pendiente(causa) {
             fueraDeGrid: !!(b && !b.closest('.mu-v2-etapas'))
         };
     });
-    chk('Pack a medida es botón secundario fuera del grid, solo con título',
-        elegirBtn.existe && elegirBtn.label === 'Pack a medida' && !elegirBtn.copyDentro && elegirBtn.fueraDeGrid,
+    chk('Kit a medida es botón secundario fuera del grid, solo con título',
+        elegirBtn.existe && elegirBtn.label === 'Kit a medida' && !elegirBtn.copyDentro && elegirBtn.fueraDeGrid,
         JSON.stringify(elegirBtn));
 
     // 1b. En ficha variable, Impresas con variación válida antes de avanzar.
@@ -207,8 +207,8 @@ function pendiente(causa) {
     chk('Paso 2: píldora PASO 2, nombre oculto, detalle sin selección y Siguiente bloqueado',
         paso2.paso2 && !paso2.paso1 && !paso2.paso3 && !paso2.nameVisible
         && paso2.p2Visible && !paso2.bodyVisible
-        && /Elegí el pack/.test(paso2.titulo)
-        && /Elegí un pack para ver el detalle\./.test(paso2.detalle)
+        && /Elegí el kit/.test(paso2.titulo)
+        && /Elegí un kit para ver el detalle\./.test(paso2.detalle)
         && paso2.nextDisabled && !paso2.ctaVisible
         && paso2.active === '2' && paso2.pill === 'PASO 2'
         && paso2.done.join(',') === 'true,false,false'
@@ -235,10 +235,11 @@ function pendiente(causa) {
             stepsDisabled: steps.map((x) => !!x.disabled)
         };
     });
-    chk('Paso 2: tarjeta solo selecciona pack, muestra detalle debajo y desbloquea Paso 3',
+    chk('Paso 2: tarjeta solo selecciona kit, muestra detalle debajo y desbloquea Paso 3',
         paso2sel.paso2 && !paso2sel.paso3 && paso2sel.activeCard && !paso2sel.cardCopy
-        && /Mochila, lonchera y ropa/.test(paso2sel.detalle)
-        && /Muchas familias también agregan la mochila y los útiles/.test(paso2sel.detalle)
+        && /Para la mochila, los tapers y la ropa/.test(paso2sel.detalle)
+        && /Kit de etiquetas impermeables para vasito, tapers, ropa, mochila/.test(paso2sel.detalle)
+        && !/Muchas familias/.test(paso2sel.detalle)
         && !paso2sel.nextDisabled && paso2sel.stepsDisabled.join(',') === 'false,false,false',
         JSON.stringify(paso2sel));
 
@@ -303,7 +304,7 @@ function pendiente(causa) {
     });
     chk('Paso 3: título "Revisá tu kit" y sin títulos de pasos 1/2 visibles',
         pasos.titulos.some((t) => /Revisá tu kit/.test(t))
-        && !pasos.titulos.some((t) => /Elegí el pack|Escribí el nombre/.test(t)),
+        && !pasos.titulos.some((t) => /Elegí el kit|Escribí el nombre/.test(t)),
         JSON.stringify(pasos.titulos));
     chk('hints en planchas',
         /Sugerido: 1 a 2 planchas/.test(pasos.hintCuadernos)
@@ -313,6 +314,42 @@ function pendiente(causa) {
         /Ahorrás/.test(pasos.ahorro) && /Sumá 1 plancha más/.test(pasos.ahorro)
         && !/2x1\.5/.test(pasos.ahorro) && pasos.nudgeCount <= 1,
         pasos.ahorro);
+
+    const copyJardin = await page.evaluate(() => {
+        const fila = document.querySelector('[data-linea="cuadernos"]');
+        const ropa = document.querySelector('[data-linea="ropa_premium"]');
+        const summary = fila ? fila.querySelector('.mu-v2-options-summary') : null;
+        const material = fila ? fila.querySelector('[data-mu-v2-material-label]') : null;
+        const status = fila ? fila.querySelector('[data-mu-v2-status]') : null;
+        const presentacion = fila ? fila.querySelector('.mu-v2-line-presentacion') : null;
+        const titulo = fila ? fila.querySelector('.mu-v2-line-title') : null;
+        const tituloRopa = ropa ? ropa.querySelector('.mu-v2-line-title') : null;
+        const mas = document.getElementById('mu-v2-mas');
+        return {
+            titulo: titulo ? titulo.textContent.trim() : '',
+            tituloRopa: tituloRopa ? tituloRopa.textContent.trim() : '',
+            presentacion: presentacion ? presentacion.textContent.trim() : '',
+            material: material ? material.textContent.trim() : '',
+            status: status ? status.textContent.trim() : '',
+            summary: summary ? summary.textContent.trim() : '',
+            materias: !!document.querySelector('[data-linea="cuadernos"] [data-mu-v2-materias]'),
+            usoCount: document.querySelectorAll('.mu-v2-line-uso').length,
+            medidaCount: document.querySelectorAll('.mu-v2-line-medida').length,
+            masTitulo: mas && mas.querySelector('.mu-v2-mas-titulo') ? mas.querySelector('.mu-v2-mas-titulo').textContent.trim() : '',
+            masSugerencia: mas && mas.querySelector('.mu-v2-mas-sugerencia') ? mas.querySelector('.mu-v2-mas-sugerencia').textContent.trim() : ''
+        };
+    });
+    chk('Jardín: copy de líneas, sin uso/medida, resumen Material y corte y sin materias',
+        copyJardin.titulo === 'Para tapers, vasos y objetos'
+        && copyJardin.tituloRopa === 'Para ropa (planchables)'
+        && copyJardin.presentacion === 'Etiquetas de 6,5 × 3,5 cm'
+        && copyJardin.material === 'Material: Vinilo (impermeable)'
+        && copyJardin.status === 'Listas para usar'
+        && copyJardin.summary === 'Material y corte'
+        && !copyJardin.materias && copyJardin.usoCount === 0 && copyJardin.medidaCount === 0
+        && /¿Sumamos más etiquetas\?/.test(copyJardin.masTitulo)
+        && /Muchas familias también agregan etiquetas para útiles y para coser\./.test(copyJardin.masSugerencia),
+        JSON.stringify(copyJardin));
 
     // 5b. Stepper vuelve a Paso 2 y Siguiente regresa a Paso 3.
     await page.click('.mu-v2-steps [data-paso="2"]');
@@ -335,7 +372,60 @@ function pendiente(causa) {
     chk('Siguiente desde Paso 2 vuelve a mostrar Paso 3',
         vueltaPaso3.paso3 && vueltaPaso3.bodyVisible, JSON.stringify(vueltaPaso3));
 
-    // 6. Stepper, material, corte y materias.
+    // 5c. Primaria conserva materias (Jardín las oculta).
+    await page.click('.mu-v2-steps [data-paso="2"]');
+    await esperar(350);
+    await page.click('[data-etapa="primaria"]');
+    await esperar(450);
+    await page.click('#mu-v2-paso2-next');
+    await esperar(600);
+    const primariaBase = await page.evaluate(() => {
+        const fila = document.querySelector('[data-linea="cuadernos"]');
+        const summary = fila ? fila.querySelector('.mu-v2-options-summary') : null;
+        const chkMat = fila ? fila.querySelector('[data-mu-v2-materias]') : null;
+        const masSug = document.querySelector('.mu-v2-mas-sugerencia');
+        return {
+            summary: summary ? summary.textContent.trim() : '',
+            tieneMaterias: !!chkMat,
+            sugerenciaMas: masSug ? masSug.textContent.trim() : ''
+        };
+    });
+    chk('Primaria conserva resumen Material, corte y materias y sugerencia',
+        primariaBase.summary === 'Material, corte y materias' && primariaBase.tieneMaterias
+        && /Muchas familias también agregan etiquetas para la ropa y la mochila\./.test(primariaBase.sugerenciaMas),
+        JSON.stringify(primariaBase));
+
+    await page.click('[data-linea="cuadernos"] .mu-v2-options-summary');
+    await esperar(250);
+    await page.click('[data-linea="cuadernos"] [data-mu-v2-materias]');
+    await esperar(300);
+    const materiasVacio = await page.evaluate(() => {
+        const aviso = document.querySelector('[data-linea="cuadernos"] [data-mu-v2-materias-aviso]');
+        const ta = document.querySelector('[data-linea="cuadernos"] [data-mu-v2-texto-materias]');
+        return {
+            avisoVisible: !!aviso && !aviso.hidden,
+            taVisible: !!ta && ta.offsetParent !== null
+        };
+    });
+    chk('materias activas vacías muestran aviso y textarea (Primaria)',
+        materiasVacio.avisoVisible && materiasVacio.taVisible, JSON.stringify(materiasVacio));
+
+    await page.fill('[data-linea="cuadernos"] [data-mu-v2-texto-materias]', 'Matemática\nLengua');
+    await esperar(300);
+    const materiasTexto = await page.evaluate(() => {
+        const aviso = document.querySelector('[data-linea="cuadernos"] [data-mu-v2-materias-aviso]');
+        return { avisoOculto: !aviso || aviso.hidden };
+    });
+    chk('materias con texto ocultan aviso (Primaria)', materiasTexto.avisoOculto, JSON.stringify(materiasTexto));
+
+    await page.click('.mu-v2-steps [data-paso="2"]');
+    await esperar(350);
+    await page.click('[data-etapa="jardin"]');
+    await esperar(450);
+    await page.click('#mu-v2-paso2-next');
+    await esperar(600);
+
+    // 6. Stepper, material y corte.
     await page.click('[data-linea="cuadernos"] .mu-v2-options-summary');
     await esperar(250);
     const antesQty = await page.evaluate(() => {
@@ -388,26 +478,12 @@ function pendiente(causa) {
     chk('corte alterna estado y texto "Sin cortar"', corteAntes === true && corteDespues.checked === false
         && /Sin cortar/.test(corteDespues.status), JSON.stringify(corteDespues));
 
-    await page.click('[data-linea="cuadernos"] [data-mu-v2-materias]');
-    await esperar(300);
-    const materiasVacio = await page.evaluate(() => {
-        const aviso = document.querySelector('[data-linea="cuadernos"] [data-mu-v2-materias-aviso]');
-        const ta = document.querySelector('[data-linea="cuadernos"] [data-mu-v2-texto-materias]');
-        return {
-            avisoVisible: !!aviso && !aviso.hidden,
-            taVisible: !!ta && ta.offsetParent !== null
-        };
-    });
-    chk('materias activas vacías muestran aviso y textarea',
-        materiasVacio.avisoVisible && materiasVacio.taVisible, JSON.stringify(materiasVacio));
-
-    await page.fill('[data-linea="cuadernos"] [data-mu-v2-texto-materias]', 'Matemática\nLengua');
-    await esperar(300);
-    const materiasTexto = await page.evaluate(() => {
-        const aviso = document.querySelector('[data-linea="cuadernos"] [data-mu-v2-materias-aviso]');
-        return { avisoOculto: !aviso || aviso.hidden };
-    });
-    chk('materias con texto ocultan aviso', materiasTexto.avisoOculto, JSON.stringify(materiasTexto));
+    const sinMateriasJardin = await page.evaluate(() => ({
+        chk: !!document.querySelector('[data-linea="cuadernos"] [data-mu-v2-materias]'),
+        texto: !!document.querySelector('[data-linea="cuadernos"] [data-mu-v2-texto-materias]')
+    }));
+    chk('Jardín no renderiza checkbox ni textarea de materias',
+        !sinMateriasJardin.chk && !sinMateriasJardin.texto, JSON.stringify(sinMateriasJardin));
 
 // 4. Ver y ajustar: detalle v1 con stepper en Paso 3 y retorno por stepper.
     await page.click('#mu-v2-ver');
@@ -532,7 +608,7 @@ function pendiente(causa) {
         reinicio.ready && !reinicio.detalle && reinicio.paso1 && reinicio.nameVisible && reinicio.active === '1',
         JSON.stringify(reinicio));
 
-    // 4b. Pack a medida: se elige en Paso 2 y recién Siguiente entra a v1 en Paso 3.
+    // 4b. Kit a medida: se elige en Paso 2 y recién Siguiente entra a v1 en Paso 3.
     await page.click('#mu-v2-paso1-next');
     await esperar(450);
     await page.click('[data-etapa="elegir"]');
@@ -550,8 +626,9 @@ function pendiente(causa) {
             nextDisabled: !!next && next.disabled
         };
     });
-    chk('Pack a medida se selecciona en Paso 2 sin salir del paso',
+    chk('Kit a medida se selecciona en Paso 2 sin salir del paso',
         packMedida.paso2 && !packMedida.paso3 && packMedida.activa
+        && /Kit a medida/.test(packMedida.detalle)
         && /Elegís cada etiqueta a mano\./.test(packMedida.detalle)
         && !packMedida.nextDisabled,
         JSON.stringify(packMedida));
@@ -578,7 +655,7 @@ function pendiente(causa) {
             ctaVisible: !!cta && cta.offsetParent !== null
         };
     });
-    chk('Pack a medida con Siguiente entra al armador v1 con stepper en Paso 3',
+    chk('Kit a medida con Siguiente entra al armador v1 con stepper en Paso 3',
         detalleElegir.detalle && !detalleElegir.ready && detalleElegir.paso3 && detalleElegir.v1Visible
         && detalleElegir.stepsVisible && detalleElegir.active === '3' && detalleElegir.pill === 'PASO 3'
         && !detalleElegir.wrapVisible && detalleElegir.ctaVisible,
@@ -596,7 +673,7 @@ function pendiente(causa) {
             p2Visible: !!p2 && p2.offsetParent !== null
         };
     });
-    chk('stepper desde Pack a medida vuelve a Paso 2',
+    chk('stepper desde Kit a medida vuelve a Paso 2',
         vueltaElegir.ready && !vueltaElegir.detalle && vueltaElegir.paso2 && vueltaElegir.p2Visible,
         JSON.stringify(vueltaElegir));
 
@@ -784,20 +861,21 @@ function pendiente(causa) {
     await esperar(300);
     const scrollOpciones = await page.evaluate(async () => {
         const espera = (ms) => new Promise((r) => setTimeout(r, ms));
-        const out = { materias: null, linea: null };
+        const out = { opcion: null, linea: null };
         if (!document.querySelector('[data-linea="cuadernos"]')) {
             const btn = document.querySelector('[data-etapa="jardin"]');
             if (btn) { btn.click(); await espera(400); }
         }
-        const chkMat = document.querySelector('[data-linea="cuadernos"] [data-mu-v2-materias]');
-        if (chkMat) {
-            if (chkMat.checked) { chkMat.click(); await espera(250); }
-            const fila = chkMat.closest('[data-linea]');
+        const chkOpcion = document.querySelector('[data-linea="cuadernos"] [data-mu-v2-corte]');
+        if (chkOpcion) {
+            const fila = chkOpcion.closest('[data-linea]');
+            const resumen = fila ? fila.querySelector('.mu-v2-options-summary') : null;
+            if (resumen && !resumen.parentElement.open) { resumen.click(); await espera(250); }
             window.scrollTo(0, fila.getBoundingClientRect().top + window.scrollY - 40);
             const antes = Math.round(window.scrollY);
-            chkMat.click();
+            chkOpcion.click();
             await espera(350);
-            out.materias = { antes, despues: Math.round(window.scrollY) };
+            out.opcion = { antes, despues: Math.round(window.scrollY) };
         }
         const chkLinea = document.querySelector('[data-linea="tela"] [data-mu-v2-check]');
         if (chkLinea && !chkLinea.checked) {
@@ -812,7 +890,7 @@ function pendiente(causa) {
     });
     const scrollOk = (v) => !v || Math.abs(v.despues - v.antes) <= 2;
     chk('opciones y menús no mueven el scroll de la ventana',
-        scrollOk(scrollOpciones.materias) && scrollOk(scrollOpciones.linea),
+        scrollOk(scrollOpciones.opcion) && scrollOk(scrollOpciones.linea),
         JSON.stringify(scrollOpciones));
 
     // 7b. Foco visible por teclado en v2.
