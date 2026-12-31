@@ -86,7 +86,9 @@ function mu_cotizador_puente() {
 		'ajaxUrl' => admin_url('admin-ajax.php'),
 		'postUrl' => admin_url('admin-post.php'),
 		// Mismo nonce que `PMU_Cotizador::NONCE`: el que valida `handle_subida`.
-		'nonce'   => wp_create_nonce('personalizador_pdf_vista_previa'),
+		'nonce'       => wp_create_nonce('personalizador_pdf_vista_previa'),
+		// Accion del endpoint publico que renueva el nonce por admin-ajax.
+		'nonceAction' => 'pmu_nonce',
 		// Spec 038 (F-RECETA): version del plugin para el cache-bust de los modulos
 		// que el bundle pide por su cuenta (sin esto quedaba JS viejo cacheado).
 		'version' => defined('PERSONALIZADOR_PDF_VERSION') ? (string) PERSONALIZADOR_PDF_VERSION : '0',

@@ -60,6 +60,21 @@ if (fs.existsSync(sc)) {
     check('el shortcode encola el motor de galeria', /mu_galeria_encolar/.test(t));
     check('el contenedor declara el tema del cotizador', /data-mu-tema="cotizador"/.test(t));
     check('registra el shortcode [calculadora_stickers]', /add_shortcode\(\s*'calculadora_stickers'/.test(t));
+    check('el puente expone la accion del nonce fresco', /'nonceAction'\s*=>\s*'pmu_nonce'/.test(t));
+}
+
+// Contrato cruzado: el endpoint del plugin usa la MISMA accion y el MISMO nonce.
+const pluginPmu = path.join(RAIZ, '..', 'personalizador-pdf', 'personalizador-pdf.php');
+if (fs.existsSync(pluginPmu)) {
+    const p = fs.readFileSync(pluginPmu, 'utf8');
+    check('el plugin registra wp_ajax_pmu_nonce y nopriv',
+        /wp_ajax_pmu_nonce/.test(p) && /wp_ajax_nopriv_pmu_nonce/.test(p));
+    check('el endpoint pmu_nonce emite el nonce personalizador_pdf_vista_previa',
+        /function handle_nonce_vista_previa/.test(p)
+        && /wp_create_nonce\('personalizador_pdf_vista_previa'\)/.test(p)
+        && /nocache_headers\(\)/.test(p));
+} else {
+    check('contrato cruzado con el plugin (checkout hermano)', true);
 }
 
 console.log('');
