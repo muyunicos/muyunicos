@@ -518,6 +518,8 @@ console.log('== Reglas de archivos ==');
 check('PHP: flag option y modo off/ids/all',
     /mu_etiquetas_v2_modo/.test(phpSinCom)
     && /\[ 'off', 'ids', 'all' \]/.test(phpSinCom));
+check('PHP: v2 encendida por defecto (modo all)',
+    /get_option\( 'mu_etiquetas_v2_modo', 'all' \)/.test(phpSinCom));
 check('PHP: ids option y filtro activo',
     /mu_etiquetas_v2_ids/.test(phpSinCom)
     && /apply_filters\( 'mu_etiquetas_v2_activo'/.test(php));

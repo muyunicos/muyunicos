@@ -306,8 +306,8 @@ if ( ! function_exists( 'mu_etiquetas_v2_get_config' ) ) {
 
 if ( ! function_exists( 'mu_etiquetas_v2_modo' ) ) {
     function mu_etiquetas_v2_modo() {
-        $modo = (string) get_option( 'mu_etiquetas_v2_modo', 'off' );
-        return in_array( $modo, [ 'off', 'ids', 'all' ], true ) ? $modo : 'off';
+        $modo = (string) get_option( 'mu_etiquetas_v2_modo', 'all' );
+        return in_array( $modo, [ 'off', 'ids', 'all' ], true ) ? $modo : 'all';
     }
 }
 
