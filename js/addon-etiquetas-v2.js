@@ -1,0 +1,1458 @@
+/**
+ * Addon Etiquetas v2 — Capa guiada por etapa sobre la v1 (MU).
+ *
+ * - Preview del nombre en vivo (escapa por textContent, máx. 25)
+ * - Tarjetas de etapa (Jardín / Primaria / Secundaria / Elegir yo)
+ * - Checklist editable + "Sumar más etiquetas" + opciones de línea
+ * - Adapter con v1: resetStateGlobal -> restoreState(snapshot) -> calculate()
+ * - Total/ahorro desde #mu-final-price y la fórmula real de v1
+ * - Estados de formato/variación, "Ver y ajustar" / "Volver al asistente"
+ * - Patch de submit: raw_data.source = 'v2', raw_data.preset = etapa
+ *
+ * Depende de: MU (addon-etiquetas.js), MU_Config, muEtiquetasData, MU_V2_Config.
+ */
+(function (global) {
+    'use strict';
+
+    var VERSION = '1.0.0';
+
+    // ========================================================================
+    // 1. PUROS (testeables en Node sin DOM)
+    // ========================================================================
+
+    function calcCost(qty, price) {
+        return (Math.floor(qty / 2) * (price * 1.5)) + ((qty % 2) * price);
+    }
+
+    function aEntero(valor, defecto) {
+        var n = parseInt(valor, 10);
+        return isNaN(n) ? (defecto || 0) : n;
+    }
+
+    function claveMaterial(def) {
+        if (!def || !def.materiales) { return null; }
+        for (var k in def.materiales) {
+            if (Object.prototype.hasOwnProperty.call(def.materiales, k)) { return k; }
+        }
+        return null;
+    }
+
+    function materialDefault(def, presetLine) {
+        if (presetLine && presetLine.material) { return presetLine.material; }
+        if (def && def.material_default) { return def.material_default; }
+        return claveMaterial(def);
+    }
+
+    function lineaEstadoInicial(presetLine, def) {
+        var min = Math.max(1, aEntero(presetLine && presetLine.min, 1));
+        var activa = !!(presetLine && presetLine.activa);
+        var qty = activa ? Math.max(min, aEntero(presetLine && presetLine.qty, 1)) : 0;
+        var corteDefault = false;
+        if (def && def.corte) {
+            corteDefault = (presetLine && presetLine.corte_default !== undefined)
+                ? !!presetLine.corte_default
+                : !!def.corte_default;
+        }
+        return {
+            activa: activa,
+            qty: qty,
+            min: min,
+            material: materialDefault(def, presetLine),
+            corte: corteDefault,
+            materias: !!(presetLine && presetLine.materias),
+            textoMaterias: ''
+        };
+    }
+
+    function presetEtapaAEstado(etapa, config) {
+        var salida = {};
+        if (!config || !config.etapas || !config.etapas[etapa]) { return salida; }
+        var preset = config.etapas[etapa].lineas || {};
+        for (var id in preset) {
+            if (!Object.prototype.hasOwnProperty.call(preset, id)) { continue; }
+            var def = config.lineas && config.lineas[id];
+            salida[id] = lineaEstadoInicial(preset[id], def);
+        }
+        return salida;
+    }
+
+    function snapshotDesdeLineas(etapa, lineasEstado, config) {
+        var snap = { mode: 'personalizar', items: {}, packQty: 0, packRopa: {} };
+        if (!etapa || etapa === 'elegir' || !config || !config.etapas || !config.etapas[etapa]) {
+            return snap;
+        }
+        var preset = config.etapas[etapa].lineas || {};
+        for (var id in preset) {
+            if (!Object.prototype.hasOwnProperty.call(preset, id)) { continue; }
+            var st = lineasEstado && lineasEstado[id];
+            if (!st || !st.activa) { continue; }
+            var def = config.lineas && config.lineas[id];
+            if (!def || !def.item) { continue; }
+            var qty = Math.max(0, aEntero(st.qty, 0));
+            if (qty <= 0) { continue; }
+            var extras = {};
+
+            if (def.corte) {
+                extras.corte = { active: !!st.corte, mode: 'all', qty: qty, isText: false, textValue: '' };
+            }
+
+            if (def.materiales && Object.prototype.hasOwnProperty.call(def.materiales, 'vinilo')) {
+                extras.vinilo = {
+                    active: st.material === 'vinilo',
+                    mode: 'all',
+                    qty: qty,
+                    isText: false,
+                    textValue: ''
+                };
+            }
+
+            if (def.materias) {
+                var texto = (st.textoMaterias === null || st.textoMaterias === undefined) ? '' : String(st.textoMaterias);
+                var activoMat = !!st.materias && texto.replace(/^\s+|\s+$/g, '') !== '';
+                extras.materias = {
+                    active: activoMat,
+                    mode: 'all',
+                    qty: qty,
+                    isText: true,
+                    textValue: activoMat ? texto : ''
+                };
+            }
+
+            snap.items[def.item] = { qty: qty, extras: extras };
+        }
+        return snap;
+    }
+
+    function calcularTotales(snapshot, muConfig) {
+        var base = Number(muConfig && muConfig.general && muConfig.general.precio_base_wc) || 0;
+        var credito = Number(muConfig && muConfig.general && muConfig.general.precio_minimo_ref) || 0;
+        var defs = (muConfig && muConfig.extras_definitions) || {};
+        var items = (snapshot && snapshot.items) || {};
+        var usado = 0;
+        var usadoSinPromo = 0;
+        var extrasCosto = 0;
+
+        for (var k in items) {
+            if (!Object.prototype.hasOwnProperty.call(items, k)) { continue; }
+            var it = items[k];
+            if (!it || !(it.qty > 0)) { continue; }
+            var itemCfg = muConfig && muConfig.items && muConfig.items[k];
+            if (!itemCfg) { continue; }
+            var precio = Number(itemCfg.precio) || 0;
+            usado += calcCost(it.qty, precio);
+            usadoSinPromo += it.qty * precio;
+            if (it.extras) {
+                for (var ek in it.extras) {
+                    if (!Object.prototype.hasOwnProperty.call(it.extras, ek)) { continue; }
+                    var ex = it.extras[ek];
+                    if (!ex || !ex.active) { continue; }
+                    var d = defs[ek];
+                    if (!d) { continue; }
+                    if (d.type === 'fixed_price') {
+                        extrasCosto += Number(d.precio) || 0;
+                    } else if (ex.qty > 0) {
+                        extrasCosto += ex.qty * (Number(d.precio) || 0);
+                    }
+                }
+            }
+        }
+
+        var excedente = Math.max(0, usado - credito);
+        var total = base + excedente + extrasCosto;
+        var excedenteSin = Math.max(0, usadoSinPromo - credito);
+        var totalSinPromo = base + excedenteSin + extrasCosto;
+
+        return {
+            total: total,
+            ahorro: Math.max(0, totalSinPromo - total),
+            usado: usado,
+            usadoSinPromo: usadoSinPromo,
+            extrasCosto: extrasCosto,
+            base: base,
+            credito: credito
+        };
+    }
+
+    function ahorroLinea(qty, precio) {
+        qty = Math.max(0, aEntero(qty, 0));
+        precio = Number(precio) || 0;
+        return Math.floor(qty / 2) * precio * 0.5;
+    }
+
+    function unidadesVisibles(lineDef, qty) {
+        var u = Number(lineDef && lineDef.unidades) || 0;
+        return Math.max(0, aEntero(qty, 0)) * u;
+    }
+
+    function resumenCantidad(lineDef, qty) {
+        qty = Math.max(0, aEntero(qty, 0));
+        var planchas = qty === 1 ? '1 plancha' : qty + ' planchas';
+        var u = unidadesVisibles(lineDef, qty);
+        var txt = planchas + ' = ' + u + ' etiquetas';
+        if (lineDef && lineDef.mitades && qty > 0) {
+            txt += ' (' + (u * Number(lineDef.mitades)) + ' mitades)';
+        }
+        return txt;
+    }
+
+    function textoHint(presetLine) {
+        var hint = presetLine && presetLine.hint;
+        if (!hint || !hint.length) { return ''; }
+        var min = aEntero(hint[0], 0);
+        var max = aEntero(hint[1], 0);
+        if (min === 0 && max > 0) { return 'Sugerido: hasta ' + max + ' etiquetas'; }
+        if (min === max) { return 'Sugerido: ' + min + ' etiquetas'; }
+        return 'Sugerido: ' + min + ' a ' + max + ' etiquetas';
+    }
+
+    function previewNombre(valor, max) {
+        var v = (valor === null || valor === undefined) ? '' : String(valor);
+        var tope = aEntero(max, 25) || 25;
+        var chars = (typeof Array.from === 'function') ? Array.from(v) : v.split('');
+        if (chars.length > tope) { v = chars.slice(0, tope).join(''); }
+        return v.replace(/^\s+|\s+$/g, '');
+    }
+
+    function escaparHtml(texto) {
+        return String(texto === null || texto === undefined ? '' : texto)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#039;');
+    }
+
+    function patchSubmitJson(jsonStr, etapa) {
+        try {
+            var data = JSON.parse(jsonStr);
+            if (!data || typeof data !== 'object' || Array.isArray(data)) { return jsonStr; }
+            if (!data.raw_data || typeof data.raw_data !== 'object' || Array.isArray(data.raw_data)) {
+                data.raw_data = {};
+            }
+            data.raw_data.source = 'v2';
+            data.raw_data.preset = etapa || '';
+            return JSON.stringify(data);
+        } catch (e) {
+            return jsonStr;
+        }
+    }
+
+    function extraRepresentable(extraKey, extra, lineDef, qtyItem) {
+        if (!extra || !extra.active) { return true; }
+        if (extraKey === 'corte') {
+            if (!lineDef.corte) { return false; }
+            if (extra.mode && extra.mode !== 'all') { return false; }
+            return aEntero(extra.qty, 0) === qtyItem;
+        }
+        if (extraKey === 'vinilo') {
+            if (!(lineDef.materiales && Object.prototype.hasOwnProperty.call(lineDef.materiales, 'vinilo'))) { return false; }
+            if (extra.mode && extra.mode !== 'all') { return false; }
+            return aEntero(extra.qty, 0) === qtyItem;
+        }
+        if (extraKey === 'materias') {
+            if (!lineDef.materias) { return false; }
+            if (!extra.isText) { return false; }
+            return String(extra.textValue || '').replace(/^\s+|\s+$/g, '') !== '';
+        }
+        return false;
+    }
+
+    function mapearEstadoMu(muState, config, etapaActual) {
+        var fail = function (motivo) {
+            return { ok: false, motivo: motivo || 'no_representable', etapa: null, lineas: {} };
+        };
+        if (!muState || typeof muState !== 'object') { return fail('sin_estado'); }
+        if ((muState.mode || 'personalizar') !== 'personalizar') { return fail('modo_no_personalizar'); }
+        if (!config || !config.lineas || !config.etapas) { return fail('sin_config'); }
+
+        var itemToLinea = {};
+        for (var lid in config.lineas) {
+            if (!Object.prototype.hasOwnProperty.call(config.lineas, lid)) { continue; }
+            var ld = config.lineas[lid];
+            if (ld && ld.item) { itemToLinea[ld.item] = lid; }
+        }
+
+        var items = muState.items || {};
+        var clavesItems = [];
+        var lineIds = [];
+        for (var k in items) {
+            if (!Object.prototype.hasOwnProperty.call(items, k)) { continue; }
+            if (!items[k] || !(items[k].qty > 0)) { continue; }
+            if (!itemToLinea[k]) { return fail('item_desconocido'); }
+            clavesItems.push(k);
+            lineIds.push(itemToLinea[k]);
+        }
+
+        if (!clavesItems.length) {
+            return { ok: true, motivo: '', etapa: null, lineas: {} };
+        }
+
+        function etapaContiene(slug) {
+            var preset = config.etapas[slug] && config.etapas[slug].lineas;
+            if (!preset) { return false; }
+            for (var i = 0; i < lineIds.length; i++) {
+                if (!Object.prototype.hasOwnProperty.call(preset, lineIds[i])) { return false; }
+            }
+            return true;
+        }
+
+        var etapa = null;
+        if (etapaActual && etapaActual !== 'elegir' && config.etapas[etapaActual]) {
+            if (!etapaContiene(etapaActual)) { return fail('linea_fuera_de_etapa'); }
+            etapa = etapaActual;
+        } else {
+            for (var slug in config.etapas) {
+                if (!Object.prototype.hasOwnProperty.call(config.etapas, slug) || slug === 'elegir') { continue; }
+                if (etapaContiene(slug)) { etapa = slug; break; }
+            }
+            if (!etapa) { return fail('sin_etapa_compatible'); }
+        }
+
+        var preset = config.etapas[etapa].lineas || {};
+        var out = {};
+        for (var id in preset) {
+            if (!Object.prototype.hasOwnProperty.call(preset, id)) { continue; }
+            var p = preset[id];
+            var def = config.lineas[id] || {};
+            var min = Math.max(1, aEntero(p && p.min, 1));
+            var corteDefault = def.corte
+                ? ((p && p.corte_default !== undefined) ? !!p.corte_default : !!def.corte_default)
+                : false;
+            out[id] = {
+                activa: false,
+                qty: 0,
+                min: min,
+                material: materialDefault(def, p),
+                corte: corteDefault,
+                materias: false,
+                textoMaterias: ''
+            };
+        }
+
+        for (var i = 0; i < clavesItems.length; i++) {
+            var itemKey = clavesItems[i];
+            var lineaId = itemToLinea[itemKey];
+            var st = items[itemKey];
+            var ldef = config.lineas[lineaId];
+            if (!out[lineaId]) { return fail('linea_fuera_de_etapa'); }
+            var qtyItem = aEntero(st.qty, 0);
+            var exts = st.extras || {};
+
+            for (var ek in exts) {
+                if (!Object.prototype.hasOwnProperty.call(exts, ek)) { continue; }
+                if (!extraRepresentable(ek, exts[ek], ldef, qtyItem)) {
+                    return fail('extra_no_representable_' + ek);
+                }
+            }
+
+            var estadoLinea = out[lineaId];
+            estadoLinea.activa = true;
+            estadoLinea.qty = Math.max(1, qtyItem);
+            estadoLinea.corte = ldef.corte ? !!(exts.corte && exts.corte.active) : false;
+
+            if (ldef.materiales && Object.prototype.hasOwnProperty.call(ldef.materiales, 'vinilo')) {
+                estadoLinea.material = (exts.vinilo && exts.vinilo.active) ? 'vinilo' : 'papel';
+            } else {
+                estadoLinea.material = materialDefault(ldef, preset[lineaId]);
+            }
+
+            if (ldef.materias) {
+                estadoLinea.materias = !!(exts.materias && exts.materias.active);
+                estadoLinea.textoMaterias = estadoLinea.materias ? String(exts.materias.textValue || '') : '';
+            }
+        }
+
+        return { ok: true, motivo: '', etapa: etapa, lineas: out };
+    }
+
+    var puro = {
+        calcCost: calcCost,
+        unidadesVisibles: unidadesVisibles,
+        resumenCantidad: resumenCantidad,
+        textoHint: textoHint,
+        ahorroLinea: ahorroLinea,
+        previewNombre: previewNombre,
+        escaparHtml: escaparHtml,
+        patchSubmitJson: patchSubmitJson,
+        presetEtapaAEstado: presetEtapaAEstado,
+        snapshotDesdeLineas: snapshotDesdeLineas,
+        calcularTotales: calcularTotales,
+        mapearEstadoMu: mapearEstadoMu
+    };
+
+    // ========================================================================
+    // 2. ESTADO Y REFERENCIAS DOM
+    // ========================================================================
+
+    var state = { etapa: null, lineas: {} };
+    var inicializado = false;
+    var modoDetalle = false;
+    var necesitaResync = true;
+    var variacionValida = null;
+
+    var cfg = null;
+    var muCfg = null;
+    var panel = null;
+    var avisoEl = null;
+    var bodyEl = null;
+    var checksEl = null;
+    var masEl = null;
+    var totalEl = null;
+    var totalPriceEl = null;
+    var ahorroEl = null;
+    var verBtn = null;
+    var previewNameEl = null;
+    var origToggleBuilder = null;
+    var origTransformName = null;
+
+    function byId(id) {
+        return global.document ? global.document.getElementById(id) : null;
+    }
+
+    function crear(tag, clase, texto) {
+        var el = global.document.createElement(tag);
+        if (clase) { el.className = clase; }
+        if (texto !== null && texto !== undefined) { el.textContent = String(texto); }
+        return el;
+    }
+
+    function vaciar(el) {
+        if (!el) { return; }
+        while (el.firstChild) { el.removeChild(el.firstChild); }
+    }
+
+    function dinero(n) {
+        if (global.MU && typeof global.MU.formatMoney === 'function') {
+            return global.MU.formatMoney(Number(n) || 0);
+        }
+        var code = (global.muEtiquetasData && typeof global.muEtiquetasData.currencyCode === 'string' && global.muEtiquetasData.currencyCode)
+            ? global.muEtiquetasData.currencyCode : 'ARS';
+        try {
+            return new Intl.NumberFormat('es-AR', { style: 'currency', currency: code, minimumFractionDigits: 0 }).format(Number(n) || 0);
+        } catch (e) {
+            return '$' + (Number(n) || 0);
+        }
+    }
+
+    function precioExtra(key) {
+        var defs = muCfg && muCfg.extras_definitions;
+        if (defs && defs[key]) { return Number(defs[key].precio) || 0; }
+        return 0;
+    }
+
+    function textoCfg(key, fallback) {
+        return (cfg && cfg.textos && cfg.textos[key]) ? cfg.textos[key] : (fallback || '');
+    }
+
+    function etapaActualConfig() {
+        if (!state.etapa || state.etapa === 'elegir') { return null; }
+        return cfg && cfg.etapas ? cfg.etapas[state.etapa] || null : null;
+    }
+
+    function lineasActivasCantidad() {
+        var n = 0;
+        for (var id in state.lineas) {
+            if (!Object.prototype.hasOwnProperty.call(state.lineas, id)) { continue; }
+            var st = state.lineas[id];
+            if (st && st.activa && st.qty > 0) { n++; }
+        }
+        return n;
+    }
+
+    // ========================================================================
+    // 3. DOM — RENDER DE ETAPAS Y LÍNEAS
+    // ========================================================================
+
+    function renderEtapas() {
+        if (!panel) { return; }
+        var btns = panel.querySelectorAll('.mu-v2-etapa');
+        for (var i = 0; i < btns.length; i++) {
+            var slug = btns[i].getAttribute('data-etapa');
+            var activa = state.etapa === slug;
+            btns[i].classList.toggle('active', activa);
+            btns[i].setAttribute('aria-pressed', activa ? 'true' : 'false');
+        }
+    }
+
+    function bloquearEtapas(bloquear) {
+        if (!panel) { return; }
+        var btns = panel.querySelectorAll('.mu-v2-etapa');
+        for (var i = 0; i < btns.length; i++) {
+            btns[i].disabled = !!bloquear;
+            if (bloquear) { btns[i].setAttribute('aria-disabled', 'true'); }
+            else { btns[i].removeAttribute('aria-disabled'); }
+        }
+    }
+
+    function etiquetaMaterial(def, material) {
+        if (!def) { return ''; }
+        if (def.material_fijo) { return def.material_fijo; }
+        if (def.materiales) {
+            var claves = [];
+            for (var k in def.materiales) {
+                if (Object.prototype.hasOwnProperty.call(def.materiales, k)) { claves.push(k); }
+            }
+            if (claves.length > 1) {
+                return material === 'vinilo' ? 'Vinilo (agua fría)' : 'Papel';
+            }
+            if (claves.length === 1) {
+                return claves[0].charAt(0).toUpperCase() + claves[0].slice(1);
+            }
+        }
+        return '';
+    }
+
+    function crearOpcionesLinea(id, presetLine, def, st) {
+        var tieneMateriales = false;
+        var matClaves = [];
+        if (def.materiales) {
+            for (var mk in def.materiales) {
+                if (Object.prototype.hasOwnProperty.call(def.materiales, mk)) { matClaves.push(mk); }
+            }
+            tieneMateriales = matClaves.length > 1;
+        }
+        var tieneCorte = !!def.corte;
+        var tieneMaterias = !!def.materias;
+        if (!tieneMateriales && !tieneCorte && !tieneMaterias) { return null; }
+
+        var detalles = crear('details', 'mu-v2-options');
+        var summary = crear('summary', 'mu-v2-options-summary', textoCfg('opciones', 'Opciones'));
+        detalles.appendChild(summary);
+        var cuerpo = crear('div', 'mu-v2-options-body');
+        detalles.appendChild(cuerpo);
+
+        if (tieneMateriales) {
+            var fs = crear('fieldset', 'mu-v2-material');
+            fs.appendChild(crear('legend', 'mu-v2-options-legend', 'Material'));
+            for (var i = 0; i < matClaves.length; i++) {
+                (function (matKey) {
+                    var lab = crear('label', 'mu-v2-radio-box');
+                    var input = crear('input');
+                    input.type = 'radio';
+                    input.name = 'mu-v2-mat-' + id;
+                    input.value = matKey;
+                    input.setAttribute('data-mu-v2-material', '1');
+                    input.checked = st.material === matKey;
+                    input.addEventListener('change', function () {
+                        if (input.checked) { cambiarMaterial(id, matKey); }
+                    });
+                    lab.appendChild(input);
+                    lab.appendChild(crear('span', 'mu-v2-radio-label', etiquetaMaterial(def, matKey)));
+                    fs.appendChild(lab);
+                })(matClaves[i]);
+            }
+            cuerpo.appendChild(fs);
+            var notaVinilo = crear('p', 'mu-v2-option-note', textoCfg('vinilo_nota', ''));
+            notaVinilo.setAttribute('data-mu-v2-vinilo-nota', '1');
+            notaVinilo.hidden = st.material !== 'vinilo';
+            cuerpo.appendChild(notaVinilo);
+        }
+
+        if (tieneCorte) {
+            var labCorte = crear('label', 'mu-v2-check-opcion');
+            var chkCorte = crear('input');
+            chkCorte.type = 'checkbox';
+            chkCorte.setAttribute('data-mu-v2-corte', '1');
+            chkCorte.checked = !!st.corte;
+            chkCorte.addEventListener('change', function () {
+                if (!state.lineas[id]) { return; }
+                state.lineas[id].corte = chkCorte.checked;
+                actualizarFilaTextos(id);
+                aplicar();
+                refrescarTotal();
+            });
+            var txtCorte = crear('span', 'mu-v2-opcion-texto');
+            txtCorte.appendChild(crear('span', null, textoCfg('corte_label', 'Ya cortadas y listas para pegar')));
+            txtCorte.appendChild(crear('span', 'mu-v2-price-badge', '+ ' + dinero(precioExtra('corte')) + '/u'));
+            labCorte.appendChild(chkCorte);
+            labCorte.appendChild(txtCorte);
+            cuerpo.appendChild(labCorte);
+            cuerpo.appendChild(crear('p', 'mu-v2-option-help', textoCfg('corte_ayuda', '')));
+        }
+
+        if (tieneMaterias) {
+            var labMat = crear('label', 'mu-v2-check-opcion');
+            var chkMat = crear('input');
+            chkMat.type = 'checkbox';
+            chkMat.setAttribute('data-mu-v2-materias', '1');
+            chkMat.checked = !!st.materias;
+            var txtMat = crear('span', 'mu-v2-opcion-texto');
+            txtMat.appendChild(crear('span', null, textoCfg('materias_label', 'Imprimir materias')));
+            txtMat.appendChild(crear('span', 'mu-v2-price-badge', '+ ' + dinero(precioExtra('materias')) + ' fijo'));
+            labMat.appendChild(chkMat);
+            labMat.appendChild(txtMat);
+
+            var wrapTexto = crear('div', 'mu-v2-materias-wrap');
+            wrapTexto.hidden = !st.materias;
+            var ta = crear('textarea', 'mu-v2-textarea');
+            ta.setAttribute('data-mu-v2-texto-materias', '1');
+            ta.placeholder = 'Ej: Matemática\nLengua...';
+            ta.value = st.textoMaterias || '';
+            ta.setAttribute('aria-label', 'Materias');
+            var avisoMat = crear('p', 'mu-v2-option-help mu-v2-materias-aviso', textoCfg('materias_vacio', ''));
+            avisoMat.setAttribute('data-mu-v2-materias-aviso', '1');
+            wrapTexto.appendChild(ta);
+            wrapTexto.appendChild(crear('p', 'mu-v2-option-help', textoCfg('materias_ayuda', '')));
+            wrapTexto.appendChild(avisoMat);
+
+            chkMat.addEventListener('change', function () {
+                if (!state.lineas[id]) { return; }
+                state.lineas[id].materias = chkMat.checked;
+                wrapTexto.hidden = !chkMat.checked;
+                if (chkMat.checked) { try { ta.focus(); } catch (e) {} }
+                actualizarFilaTextos(id);
+                aplicar();
+                refrescarTotal();
+            });
+            ta.addEventListener('input', function () {
+                if (!state.lineas[id]) { return; }
+                state.lineas[id].textoMaterias = ta.value;
+                actualizarFilaTextos(id);
+                aplicar();
+                refrescarTotal();
+            });
+
+            cuerpo.appendChild(labMat);
+            cuerpo.appendChild(wrapTexto);
+        }
+
+        return detalles;
+    }
+
+    function crearFilaLinea(id, presetLine, esActiva) {
+        var def = cfg.lineas[id] || {};
+        var st = state.lineas[id] || lineaEstadoInicial(presetLine, def);
+        state.lineas[id] = st;
+        var titulo = (presetLine && presetLine.titulo) || def.titulo_default || id;
+
+        var fila = crear('div', 'mu-v2-line ' + (esActiva ? 'mu-v2-line--activa' : 'mu-v2-line--opcional'));
+        fila.setAttribute('data-linea', id);
+
+        var head = crear('label', 'mu-v2-line-head');
+        var chk = crear('input');
+        chk.type = 'checkbox';
+        chk.className = 'mu-v2-line-check';
+        chk.setAttribute('data-mu-v2-check', '1');
+        chk.checked = !!st.activa;
+        chk.addEventListener('change', function () {
+            cambiarActiva(id, chk.checked);
+        });
+        head.appendChild(chk);
+        head.appendChild(crear('span', 'mu-v2-line-title', titulo));
+        fila.appendChild(head);
+
+        if (def.presentacion) {
+            fila.appendChild(crear('p', 'mu-v2-line-presentacion', def.presentacion));
+        }
+        if (def.uso) {
+            fila.appendChild(crear('p', 'mu-v2-line-uso', 'Usos: ' + def.uso));
+        }
+
+        var lineaMeta = crear('p', 'mu-v2-line-meta');
+        var matSpan = crear('span', 'mu-v2-line-material', 'Material: ' + etiquetaMaterial(def, st.material));
+        matSpan.setAttribute('data-mu-v2-material-label', '1');
+        lineaMeta.appendChild(matSpan);
+        if (def.medida) {
+            lineaMeta.appendChild(crear('span', 'mu-v2-line-medida', ' · ' + def.medida));
+        }
+        fila.appendChild(lineaMeta);
+
+        if (!esActiva) {
+            var hintOpt = textoHint(presetLine);
+            if (hintOpt) {
+                fila.appendChild(crear('p', 'mu-v2-hint', hintOpt));
+            }
+            return fila;
+        }
+
+        if (def.corte) {
+            var status = crear('p', 'mu-v2-line-status', st.corte ? textoCfg('listas_pegar', 'Listas para pegar') : textoCfg('para_cortar', 'Para cortar en casa'));
+            status.setAttribute('data-mu-v2-status', '1');
+            status.classList.toggle('mu-v2-status--corte', !st.corte);
+            fila.appendChild(status);
+        }
+
+        var stepper = crear('div', 'mu-v2-stepper');
+        var btnMenos = crear('button', 'mu-v2-step', '−');
+        btnMenos.type = 'button';
+        btnMenos.setAttribute('data-mu-v2-menos', '1');
+        btnMenos.setAttribute('aria-label', 'Quitar una plancha de ' + titulo);
+        btnMenos.disabled = st.qty <= st.min;
+        btnMenos.addEventListener('click', function () { cambiarQty(id, -1); });
+
+        var qtySpan = crear('span', 'mu-v2-qty', st.qty);
+        qtySpan.setAttribute('data-mu-v2-qty', '1');
+        qtySpan.setAttribute('aria-live', 'polite');
+
+        var btnMas = crear('button', 'mu-v2-step', '+');
+        btnMas.type = 'button';
+        btnMas.setAttribute('data-mu-v2-mas', '1');
+        btnMas.setAttribute('aria-label', 'Agregar una plancha de ' + titulo);
+        btnMas.addEventListener('click', function () { cambiarQty(id, 1); });
+
+        stepper.appendChild(btnMenos);
+        stepper.appendChild(qtySpan);
+        stepper.appendChild(btnMas);
+        fila.appendChild(stepper);
+
+        var unidades = crear('p', 'mu-v2-units', resumenCantidad(def, st.qty));
+        unidades.setAttribute('data-mu-v2-units', '1');
+        fila.appendChild(unidades);
+
+        var hint = textoHint(presetLine);
+        if (hint) {
+            fila.appendChild(crear('p', 'mu-v2-hint', hint));
+        }
+
+        var opciones = crearOpcionesLinea(id, presetLine, def, st);
+        if (opciones) { fila.appendChild(opciones); }
+
+        return fila;
+    }
+
+    function crearSugerenciaMaterias() {
+        var wrap = crear('div', 'mu-v2-sugerencia-materias');
+        var lab = crear('label', 'mu-v2-check-opcion');
+        var chk = crear('input');
+        chk.type = 'checkbox';
+        chk.setAttribute('data-mu-v2-sug-materias', '1');
+        chk.checked = false;
+        chk.addEventListener('change', function () {
+            if (!state.lineas.cuadernos) { return; }
+            state.lineas.cuadernos.materias = true;
+            renderTodo();
+            sincronizarControlesV2();
+            aplicar();
+            refrescarTotal();
+            var fila = panel.querySelector('[data-linea="cuadernos"]');
+            if (fila) {
+                var det = fila.querySelector('details.mu-v2-options');
+                if (det) { det.open = true; }
+                var ta = fila.querySelector('[data-mu-v2-texto-materias]');
+                if (ta) { try { ta.focus(); } catch (e) {} }
+            }
+        });
+        var txt = crear('span', 'mu-v2-opcion-texto');
+        txt.appendChild(crear('span', null, 'Materias impresas para cuadernos'));
+        txt.appendChild(crear('span', 'mu-v2-price-badge', '+ ' + dinero(precioExtra('materias')) + ' fijo'));
+        lab.appendChild(chk);
+        lab.appendChild(txt);
+        wrap.appendChild(lab);
+        return wrap;
+    }
+
+    function renderTodo() {
+        renderEtapas();
+        if (!checksEl || !masEl || !bodyEl) { return; }
+
+        var etapaCfg = etapaActualConfig();
+        if (!etapaCfg) {
+            vaciar(checksEl);
+            vaciar(masEl);
+            masEl.hidden = true;
+            bodyEl.hidden = true;
+            if (totalEl) { totalEl.hidden = true; }
+            return;
+        }
+
+        bodyEl.hidden = false;
+        var preset = etapaCfg.lineas || {};
+        var activas = [];
+        var opcionales = [];
+        for (var id in preset) {
+            if (!Object.prototype.hasOwnProperty.call(preset, id)) { continue; }
+            var st = state.lineas[id];
+            if (st && st.activa) { activas.push(id); }
+            else { opcionales.push(id); }
+        }
+
+        vaciar(checksEl);
+        vaciar(masEl);
+
+        if (!activas.length) {
+            checksEl.appendChild(crear('p', 'mu-v2-vacio', 'Marcá alguna línea para armar tu kit.'));
+        }
+        for (var i = 0; i < activas.length; i++) {
+            checksEl.appendChild(crearFilaLinea(activas[i], preset[activas[i]], true));
+        }
+
+        var cuadernosSug = etapaCfg.sugerir_materias
+            && state.lineas.cuadernos && state.lineas.cuadernos.activa
+            && !state.lineas.cuadernos.materias;
+        var hayMas = opcionales.length > 0 || cuadernosSug;
+
+        if (!hayMas) {
+            masEl.hidden = true;
+            return;
+        }
+
+        masEl.hidden = false;
+        masEl.appendChild(crear('h4', 'mu-v2-mas-titulo', textoCfg('mas_opciones', 'Sumar más etiquetas')));
+        if (etapaCfg.sugerencia) {
+            masEl.appendChild(crear('p', 'mu-v2-mas-sugerencia', etapaCfg.sugerencia));
+        }
+        for (var j = 0; j < opcionales.length; j++) {
+            masEl.appendChild(crearFilaLinea(opcionales[j], preset[opcionales[j]], false));
+        }
+        if (cuadernosSug) {
+            masEl.appendChild(crearSugerenciaMaterias());
+        }
+    }
+
+    function actualizarFilaTextos(id) {
+        if (!panel) { return; }
+        var fila = panel.querySelector('[data-linea="' + id + '"]');
+        if (!fila) { return; }
+        var st = state.lineas[id];
+        var def = cfg.lineas[id] || {};
+        if (!st) { return; }
+
+        var matSpan = fila.querySelector('[data-mu-v2-material-label]');
+        if (matSpan) { matSpan.textContent = 'Material: ' + etiquetaMaterial(def, st.material); }
+
+        var nota = fila.querySelector('[data-mu-v2-vinilo-nota]');
+        if (nota) { nota.hidden = st.material !== 'vinilo'; }
+
+        var status = fila.querySelector('[data-mu-v2-status]');
+        if (status) {
+            status.textContent = st.corte ? textoCfg('listas_pegar', 'Listas para pegar') : textoCfg('para_cortar', 'Para cortar en casa');
+            status.classList.toggle('mu-v2-status--corte', !st.corte);
+        }
+
+        var avisoMat = fila.querySelector('[data-mu-v2-materias-aviso]');
+        if (avisoMat) {
+            var vacio = !st.textoMaterias || String(st.textoMaterias).replace(/^\s+|\s+$/g, '') === '';
+            avisoMat.hidden = !(st.materias && vacio);
+        }
+    }
+
+    function actualizarFilaCantidad(id) {
+        if (!panel) { return; }
+        var fila = panel.querySelector('[data-linea="' + id + '"]');
+        if (!fila) { return; }
+        var st = state.lineas[id];
+        var def = cfg.lineas[id] || {};
+        if (!st) { return; }
+
+        var qtySpan = fila.querySelector('[data-mu-v2-qty]');
+        if (qtySpan) { qtySpan.textContent = String(st.qty); }
+        var units = fila.querySelector('[data-mu-v2-units]');
+        if (units) { units.textContent = resumenCantidad(def, st.qty); }
+        var menos = fila.querySelector('[data-mu-v2-menos]');
+        if (menos) { menos.disabled = st.qty <= st.min; }
+        actualizarFilaTextos(id);
+    }
+
+    // ========================================================================
+    // 4. INTERACCIÓN
+    // ========================================================================
+
+    function cambiarActiva(id, activa) {
+        var st = state.lineas[id];
+        if (!st) { return; }
+        st.activa = !!activa;
+        if (st.activa) {
+            if (!(st.qty > 0)) { st.qty = Math.max(1, aEntero(st.min, 1)); }
+            var def = cfg.lineas[id];
+            if (def && def.materiales && Object.prototype.hasOwnProperty.call(def.materiales, 'vinilo') && st.material !== 'vinilo' && st.material !== 'papel') {
+                st.material = materialDefault(def, null);
+            }
+        }
+        renderTodo();
+        sincronizarControlesV2();
+        aplicar();
+        refrescarTotal();
+    }
+
+    function cambiarQty(id, delta) {
+        var st = state.lineas[id];
+        if (!st || !st.activa) { return; }
+        var min = Math.max(1, aEntero(st.min, 1));
+        var nuevo = Math.max(min, aEntero(st.qty, 0) + delta);
+        if (nuevo === st.qty) { return; }
+        st.qty = nuevo;
+        actualizarFilaCantidad(id);
+        aplicar();
+        refrescarTotal();
+    }
+
+    function cambiarMaterial(id, mat) {
+        var st = state.lineas[id];
+        if (!st) { return; }
+        st.material = mat;
+        actualizarFilaTextos(id);
+        aplicar();
+        refrescarTotal();
+    }
+
+    function seleccionarEtapa(etapa) {
+        if (!cfg.etapas[etapa] || etapa === 'elegir') { return; }
+        if (state.etapa === etapa) { return; }
+        state.etapa = etapa;
+        state.lineas = presetEtapaAEstado(etapa, cfg);
+        modoDetalle = false;
+        entrarReady();
+        renderTodo();
+        sincronizarControlesV2();
+        aplicar();
+        refrescarTotal();
+    }
+
+    function elegirYo() {
+        state.etapa = null;
+        state.lineas = {};
+        modoDetalle = true;
+
+        document.body.classList.remove('mu-v2-ready');
+        restaurarCta();
+
+        if (global.MU) {
+            if (!global.MU.isBuilderActive && origToggleBuilder) {
+                origToggleBuilder.call(global.MU, true);
+            }
+            if (typeof global.MU.setMode === 'function') {
+                global.MU.setMode('personalizar');
+            }
+        }
+        mostrarVolver();
+    }
+
+    // ========================================================================
+    // 5. ADAPTER CON v1
+    // ========================================================================
+
+    function aplicar() {
+        if (!global.MU) { return; }
+        var snap = snapshotDesdeLineas(state.etapa, state.lineas, cfg);
+        if (typeof global.MU.resetStateGlobal === 'function') { global.MU.resetStateGlobal(); }
+        if (typeof global.MU.restoreState === 'function') { global.MU.restoreState(snap); }
+        if (typeof global.MU.calculate === 'function') { global.MU.calculate(); }
+        sincronizarControlesV2();
+    }
+
+    function sincronizarControlesV2() {
+        if (!panel) { return; }
+        var filas = panel.querySelectorAll('.mu-v2-line');
+        for (var i = 0; i < filas.length; i++) {
+            var id = filas[i].getAttribute('data-linea');
+            var st = state.lineas[id];
+            if (!st) { continue; }
+
+            var chk = filas[i].querySelector('[data-mu-v2-check]');
+            if (chk) { chk.checked = !!st.activa; }
+
+            var corte = filas[i].querySelector('[data-mu-v2-corte]');
+            if (corte) { corte.checked = !!st.corte; }
+
+            var radios = filas[i].querySelectorAll('[data-mu-v2-material]');
+            for (var r = 0; r < radios.length; r++) {
+                radios[r].checked = radios[r].value === st.material;
+            }
+
+            var materias = filas[i].querySelector('[data-mu-v2-materias]');
+            if (materias) { materias.checked = !!st.materias; }
+
+            var wrapTexto = filas[i].querySelector('.mu-v2-materias-wrap');
+            if (wrapTexto) { wrapTexto.hidden = !st.materias; }
+            var ta = filas[i].querySelector('[data-mu-v2-texto-materias]');
+            if (ta && document.activeElement !== ta && ta.value !== (st.textoMaterias || '')) {
+                ta.value = st.textoMaterias || '';
+            }
+            actualizarFilaTextos(id);
+        }
+    }
+
+    function tieneItemsMu() {
+        if (!global.MU || !global.MU.state) { return false; }
+        var st = global.MU.state;
+        if ((st.mode || 'personalizar') !== 'personalizar') {
+            if (st.packQty > 0) { return true; }
+            if (st.packRopa) {
+                for (var rk in st.packRopa) {
+                    if (Object.prototype.hasOwnProperty.call(st.packRopa, rk) && st.packRopa[rk] && st.packRopa[rk].qty > 0) {
+                        return true;
+                    }
+                }
+            }
+            return false;
+        }
+        var items = st.items || {};
+        for (var k in items) {
+            if (Object.prototype.hasOwnProperty.call(items, k) && items[k] && items[k].qty > 0) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    function refrescarTotal() {
+        if (!totalEl) { return; }
+        var activas = lineasActivasCantidad();
+        var etapaCfg = etapaActualConfig();
+        var mostrar = !!etapaCfg && activas > 0 && !modoDetalle;
+        if (!mostrar) {
+            totalEl.hidden = true;
+            if (ahorroEl) { vaciar(ahorroEl); }
+            return;
+        }
+
+        var precioEl = byId('mu-final-price');
+        var txt = precioEl ? precioEl.textContent : '$0';
+        totalEl.hidden = false;
+        if (totalPriceEl) { totalPriceEl.textContent = txt; }
+
+        if (!ahorroEl) { return; }
+        vaciar(ahorroEl);
+
+        var snap = snapshotDesdeLineas(state.etapa, state.lineas, cfg);
+        var tot = calcularTotales(snap, muCfg);
+
+        for (var id in state.lineas) {
+            if (!Object.prototype.hasOwnProperty.call(state.lineas, id)) { continue; }
+            var st = state.lineas[id];
+            if (!st || !st.activa || !(st.qty > 0)) { continue; }
+            var def = cfg.lineas[id] || {};
+            var itemCfg = muCfg && muCfg.items && muCfg.items[def.item];
+            var precio = itemCfg ? Number(itemCfg.precio) || 0 : 0;
+            if (!precio) { continue; }
+
+            var label = def.saving_label || def.titulo_default || id;
+            var u = unidadesVisibles(def, st.qty);
+
+            if (st.qty >= 2) {
+                var ahorro = ahorroLinea(st.qty, precio);
+                ahorroEl.appendChild(crear('p', 'mu-v2-ahorro-linea',
+                    u + ' ' + label + ': ' + textoCfg('promo_par', '2da plancha al 50%') + ' → ahorrás ' + dinero(ahorro)));
+            }
+            if (st.qty % 2 === 1) {
+                ahorroEl.appendChild(crear('p', 'mu-v2-ahorro-falta',
+                    label.charAt(0).toUpperCase() + label.slice(1) + ': ' + textoCfg('promo_falta', 'Con 1 plancha más pagás la segunda al 50%')));
+            }
+        }
+
+        if (tot.ahorro > 0) {
+            var plantilla = textoCfg('ahorro', 'Ahorrás %s con la promo 2x1.5');
+            ahorroEl.appendChild(crear('p', 'mu-v2-ahorro-total', plantilla.replace('%s', dinero(tot.ahorro))));
+        }
+    }
+
+    // ========================================================================
+    // 6. FORMATO / VARIACIÓN / VISIBILIDAD
+    // ========================================================================
+
+    function estadoEntorno() {
+        var form = global.document.querySelector('form.variations_form');
+        if (!form) {
+            return { aplicable: true, impresas: true, digital: false, sinVariacion: false, simple: true };
+        }
+        var sel = global.document.getElementById('pa_formato')
+            || form.querySelector('select[name^="attribute_pa_formato"], select[name^="attribute_formato"]');
+        if (!sel) {
+            return { aplicable: true, impresas: true, digital: false, sinVariacion: false, simple: false };
+        }
+        var fmt = String(sel.value || '').toLowerCase();
+        if (!fmt) {
+            return { aplicable: true, impresas: false, digital: false, sinVariacion: true, simple: false };
+        }
+        if (fmt === 'digitales') {
+            return { aplicable: true, impresas: false, digital: true, sinVariacion: false, simple: false };
+        }
+        if (fmt === 'impresas') {
+            var varInput = form.querySelector('input[name="variation_id"]');
+            var varId = varInput ? aEntero(varInput.value, 0) : 0;
+            var sinVar = false;
+            if (variacionValida === false) { sinVar = true; }
+            else if (varInput && varId <= 0) { sinVar = true; }
+            return { aplicable: true, impresas: true, digital: false, sinVariacion: sinVar, simple: false };
+        }
+        return { aplicable: true, impresas: false, digital: false, sinVariacion: true, simple: false };
+    }
+
+    function botonCarrito() {
+        return global.document.querySelector('form.cart .single_add_to_cart_button')
+            || global.document.querySelector('.single_add_to_cart_button');
+    }
+
+    function aplicarCtaLabel() {
+        var b = botonCarrito();
+        if (!b) { return; }
+        if (!b.getAttribute('data-mu-v2-label')) {
+            b.setAttribute('data-mu-v2-label', b.textContent);
+        }
+        var label = textoCfg('cta', 'Agregar este kit al carrito');
+        if (b.textContent !== label) { b.textContent = label; }
+    }
+
+    function restaurarCta() {
+        var b = botonCarrito();
+        if (!b) { return; }
+        var original = b.getAttribute('data-mu-v2-label');
+        if (original) { b.textContent = original; }
+    }
+
+    function entrarReady() {
+        global.document.body.classList.add('mu-v2-ready');
+        aplicarCtaLabel();
+    }
+
+    function salirV2(ocultarRetorno) {
+        global.document.body.classList.remove('mu-v2-ready');
+        restaurarCta();
+        if (totalEl) { totalEl.hidden = true; }
+        if (ocultarRetorno) { ocultarVolver(); }
+    }
+
+    function mostrarAvisoSinVariacion() {
+        if (!avisoEl) { return; }
+        avisoEl.textContent = textoCfg('sin_variacion', 'Elegí el formato (Impresas) para armar tu kit.');
+        avisoEl.hidden = false;
+    }
+
+    function limpiarAviso() {
+        if (!avisoEl) { return; }
+        avisoEl.textContent = '';
+        avisoEl.hidden = true;
+    }
+
+    function resincronizarDesdeMu() {
+        if (!tieneItemsMu()) {
+            if (!state.etapa || !cfg.etapas[state.etapa] || state.etapa === 'elegir') {
+                state.etapa = null;
+                state.lineas = {};
+            }
+            return true;
+        }
+
+        var mapped = mapearEstadoMu(global.MU.state, cfg, state.etapa);
+        if (mapped.ok) {
+            state.etapa = mapped.etapa || null;
+            state.lineas = mapped.lineas || {};
+            return true;
+        }
+
+        // Estado no representable (Super Pack / Elegir Cant.): mantener flujo v1.
+        modoDetalle = true;
+        salirV2(false);
+        mostrarVolver();
+        mostrarNoRepresentable();
+        return false;
+    }
+
+    function sincronizar() {
+        if (!inicializado) { return; }
+        var env = estadoEntorno();
+        if (!env.aplicable || env.digital) {
+            modoDetalle = false;
+            salirV2(true);
+            return;
+        }
+        if (modoDetalle) {
+            salirV2(false);
+            return;
+        }
+
+        entrarReady();
+
+        if (env.sinVariacion) {
+            mostrarAvisoSinVariacion();
+            bloquearEtapas(true);
+            if (bodyEl) { bodyEl.hidden = true; }
+            if (totalEl) { totalEl.hidden = true; }
+            return;
+        }
+
+        limpiarAviso();
+        bloquearEtapas(false);
+
+        if (necesitaResync) {
+            necesitaResync = false;
+            if (!resincronizarDesdeMu()) { return; }
+        }
+
+        if (state.etapa && cfg.etapas[state.etapa] && state.etapa !== 'elegir') {
+            renderTodo();
+            sincronizarControlesV2();
+            if (!tieneItemsMu() && lineasActivasCantidad() > 0) {
+                aplicar();
+            }
+            refrescarTotal();
+        } else {
+            renderTodo();
+            refrescarTotal();
+        }
+    }
+
+    // ========================================================================
+    // 7. "VER Y AJUSTAR" / "VOLVER AL ASISTENTE"
+    // ========================================================================
+
+    function obtenerVolverWrap() {
+        var wrap = byId('mu-v2-volver-wrap');
+        if (wrap) { return wrap; }
+        wrap = crear('div', 'mu-v2-volver-wrap');
+        wrap.id = 'mu-v2-volver-wrap';
+        wrap.hidden = true;
+
+        var btn = crear('button', 'mu-v2-btn-volver', textoCfg('volver', 'Volver al asistente'));
+        btn.type = 'button';
+        btn.id = 'mu-v2-volver';
+        btn.addEventListener('click', volverAlAsistente);
+        wrap.appendChild(btn);
+
+        var aviso = crear('p', 'mu-v2-volver-aviso', textoCfg('no_representable', ''));
+        aviso.id = 'mu-v2-volver-aviso';
+        aviso.hidden = true;
+        wrap.appendChild(aviso);
+
+        var reset = crear('button', 'mu-v2-btn-reset', textoCfg('reiniciar', 'Reiniciar kit y volver al asistente'));
+        reset.type = 'button';
+        reset.id = 'mu-v2-reset';
+        reset.hidden = true;
+        reset.addEventListener('click', reiniciarYVolver);
+        wrap.appendChild(reset);
+
+        var builder = byId('mu-builder-container');
+        if (builder && builder.parentNode) {
+            builder.parentNode.insertBefore(wrap, builder);
+        } else if (panel && panel.parentNode) {
+            panel.parentNode.insertBefore(wrap, panel);
+        }
+        return wrap;
+    }
+
+    function mostrarVolver() {
+        var wrap = obtenerVolverWrap();
+        wrap.hidden = false;
+        var aviso = byId('mu-v2-volver-aviso');
+        var reset = byId('mu-v2-reset');
+        var btn = byId('mu-v2-volver');
+        if (aviso) { aviso.hidden = true; }
+        if (reset) { reset.hidden = true; }
+        if (btn) { btn.hidden = false; }
+    }
+
+    function ocultarVolver() {
+        var wrap = byId('mu-v2-volver-wrap');
+        if (wrap) { wrap.hidden = true; }
+    }
+
+    function mostrarNoRepresentable() {
+        var aviso = byId('mu-v2-volver-aviso');
+        var reset = byId('mu-v2-reset');
+        if (aviso) {
+            aviso.textContent = textoCfg('no_representable', 'Este ajuste no se puede editar desde el asistente.');
+            aviso.hidden = false;
+        }
+        if (reset) { reset.hidden = false; }
+    }
+
+    function entrarDetalle() {
+        modoDetalle = true;
+        document.body.classList.remove('mu-v2-ready');
+        restaurarCta();
+        if (totalEl) { totalEl.hidden = true; }
+        if (global.MU && !global.MU.isBuilderActive && origToggleBuilder) {
+            origToggleBuilder.call(global.MU, true);
+        }
+        mostrarVolver();
+    }
+
+    function volverAlAsistente() {
+        var mapped = mapearEstadoMu(global.MU && global.MU.state, cfg, state.etapa);
+        if (!mapped.ok) {
+            mostrarNoRepresentable();
+            return;
+        }
+        state.etapa = mapped.etapa || null;
+        state.lineas = mapped.lineas || {};
+        modoDetalle = false;
+        necesitaResync = false;
+        ocultarVolver();
+        if (global.MU && typeof global.MU.calculate === 'function') { global.MU.calculate(); }
+        sincronizar();
+    }
+
+    function reiniciarYVolver() {
+        state.etapa = null;
+        state.lineas = {};
+        modoDetalle = false;
+        necesitaResync = false;
+        if (global.MU) {
+            if (typeof global.MU.setMode === 'function') { global.MU.setMode('personalizar'); }
+            else if (typeof global.MU.resetStateGlobal === 'function') { global.MU.resetStateGlobal(); }
+            if (typeof global.MU.calculate === 'function') { global.MU.calculate(); }
+        }
+        ocultarVolver();
+        entrarReady();
+        limpiarAviso();
+        bloquearEtapas(false);
+        renderTodo();
+        refrescarTotal();
+    }
+
+    // ========================================================================
+    // 8. PREVIEW, SUBMIT Y EVENTOS
+    // ========================================================================
+
+    function initPreview() {
+        var input = byId('nombre_personalizado');
+        previewNameEl = panel ? panel.querySelector('[data-mu-v2-preview-name]') : null;
+        if (!previewNameEl) { return; }
+
+        function actualizar() {
+            var crudo = input ? input.value : '';
+            var nombre = previewNombre(crudo, 25);
+            if (nombre) {
+                previewNameEl.textContent = nombre;
+                previewNameEl.classList.remove('mu-v2-preview-vacio');
+            } else {
+                previewNameEl.textContent = textoCfg('preview_placeholder', 'Tu nombre');
+                previewNameEl.classList.add('mu-v2-preview-vacio');
+            }
+        }
+
+        if (input) {
+            input.addEventListener('input', actualizar);
+            input.addEventListener('change', actualizar);
+        }
+
+        if (global.muTransformName && typeof global.muTransformName === 'function' && !origTransformName) {
+            origTransformName = global.muTransformName;
+            global.muTransformName = function () {
+                var r = origTransformName.apply(this, arguments);
+                global.setTimeout(actualizar, 0);
+                return r;
+            };
+        }
+
+        if (global.document) {
+            global.document.addEventListener('click', function (ev) {
+                var t = ev.target;
+                if (t && t.closest && t.closest('.mu-btn-case')) {
+                    global.setTimeout(actualizar, 0);
+                }
+            });
+        }
+
+        actualizar();
+    }
+
+    function patchSubmit() {
+        var form = panel && panel.closest ? panel.closest('form.cart') : null;
+        if (!form) { form = global.document.querySelector('form.cart'); }
+        if (!form || form.__muV2Patch) { return; }
+        form.__muV2Patch = true;
+        form.addEventListener('submit', function () {
+            if (!state.etapa || state.etapa === 'elegir' || !cfg.etapas[state.etapa]) { return; }
+            var input = byId('mu_data_input');
+            if (!input) { return; }
+            input.value = patchSubmitJson(input.value, state.etapa);
+        }, true);
+    }
+
+    function bindEtapas() {
+        if (!panel) { return; }
+        var btns = panel.querySelectorAll('.mu-v2-etapa');
+        for (var i = 0; i < btns.length; i++) {
+            (function (btn) {
+                btn.addEventListener('click', function () {
+                    if (btn.disabled) { return; }
+                    var slug = btn.getAttribute('data-etapa');
+                    if (slug === 'elegir') { elegirYo(); return; }
+                    seleccionarEtapa(slug);
+                });
+            })(btns[i]);
+        }
+    }
+
+    function bindVer() {
+        if (verBtn) {
+            verBtn.addEventListener('click', function () { entrarDetalle(); });
+        }
+    }
+
+    function wrapToggleBuilder() {
+        if (!global.MU || typeof global.MU.toggleBuilder !== 'function' || global.MU.__muV2Wrapped) { return; }
+        origToggleBuilder = global.MU.toggleBuilder;
+        global.MU.toggleBuilder = function (show) {
+            var r = origToggleBuilder.apply(this, arguments);
+            if (inicializado) {
+                if (show) { necesitaResync = true; }
+                sincronizar();
+            }
+            return r;
+        };
+        global.MU.__muV2Wrapped = true;
+    }
+
+    function bindVariationEvents() {
+        var jq = global.jQuery;
+        var form = global.document.querySelector('form.variations_form');
+        if (!form) { return; }
+        if (jq) {
+            jq(form).on('found_variation', function () {
+                variacionValida = true;
+                if (inicializado) { sincronizar(); }
+            });
+            jq(form).on('hide_variation', function () {
+                variacionValida = false;
+                if (inicializado) { sincronizar(); }
+            });
+        }
+    }
+
+    function init() {
+        if (inicializado) { return; }
+        if (!global.document || !global.MU || !global.MU_Config || !global.MU_V2_Config) { return; }
+
+        panel = byId('mu-v2-panel');
+        if (!panel) { return; }
+
+        cfg = global.MU_V2_Config;
+        muCfg = global.MU_Config;
+
+        avisoEl = byId('mu-v2-aviso');
+        bodyEl = byId('mu-v2-body');
+        checksEl = byId('mu-v2-checks');
+        masEl = byId('mu-v2-mas');
+        totalEl = byId('mu-v2-total');
+        totalPriceEl = byId('mu-v2-total-price');
+        ahorroEl = byId('mu-v2-ahorro');
+        verBtn = byId('mu-v2-ver');
+
+        bindEtapas();
+        bindVer();
+        initPreview();
+        patchSubmit();
+        wrapToggleBuilder();
+        bindVariationEvents();
+
+        inicializado = true;
+        sincronizar();
+    }
+
+    // ========================================================================
+    // 9. API / EXPORT
+    // ========================================================================
+
+    var api = {
+        version: VERSION,
+        state: state,
+        init: init,
+        puro: puro,
+        seleccionarEtapa: seleccionarEtapa,
+        aplicar: aplicar,
+        refrescarTotal: refrescarTotal
+    };
+
+    global.MUV2 = api;
+    if (typeof module !== 'undefined' && module.exports) { module.exports = api; }
+
+    if (global.document) {
+        if (global.document.readyState === 'loading') {
+            global.document.addEventListener('DOMContentLoaded', init);
+        } else {
+            init();
+        }
+    }
+})(typeof window !== 'undefined' ? window : globalThis);
