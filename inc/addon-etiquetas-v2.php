@@ -31,36 +31,51 @@ if ( ! function_exists( 'mu_etiquetas_v2_get_config' ) ) {
     function mu_etiquetas_v2_get_config() {
         $config = [
             'textos' => [
-                'preview_placeholder'  => 'Tu nombre',
-                'preview_eyebrow'      => 'Tu etiqueta',
-                'preview_nota'         => 'Este nombre va en todas las etiquetas del pedido. Si necesitás para otro hijo, agregá otro kit con su nombre.',
-                'sin_variacion'        => 'Elegí el formato (Impresas) para armar tu kit.',
-                'sin_etapa'            => 'Elegí una etapa para armar tu kit.',
-                'mas_opciones'         => 'Sumar más etiquetas',
-                'opciones'             => 'Opciones',
-                'corte_label'          => 'Ya cortadas y listas para pegar',
-                'corte_ayuda'          => 'Si lo destildás, se entrega la plancha para cortar en casa.',
-                'materias_label'       => 'Imprimir materias',
-                'materias_ayuda'       => 'Escribí una materia por línea.',
-                'materias_vacio'       => 'Escribí al menos una materia para incluir este extra.',
-                'vinilo_nota'          => 'Vinilo Filmilo resistente a agua fría, roces y lavados. No lo uses con lavavajillas ni agua caliente.',
-                'listas_pegar'         => 'Listas para pegar',
-                'para_cortar'          => 'Para cortar en casa',
-                'ver_ajustar'          => 'Ver y ajustar',
-                'volver'               => 'Volver al asistente',
-                'reiniciar'            => 'Reiniciar kit y volver al asistente',
-                'no_representable'     => 'Este ajuste no se puede editar desde el asistente (Super Pack o cantidades personalizadas). Podés reiniciar el kit para volver.',
-                'cta'                  => 'Agregar este kit al carrito',
-                'total'                => 'Total del kit',
-                'promo_par'            => '2da plancha al 50%',
-                'promo_falta'          => 'Con 1 plancha más pagás la segunda al 50%',
-                'ahorro'               => 'Ahorrás %s con la promo 2x1.5',
+                'preview_eyebrow'                  => 'Vista previa',
+                'preview_placeholder'              => 'Tu nombre',
+                'preview_nota'                     => 'Se imprime igual en todas las etiquetas de este kit. ¿Es para otro hijo? Sumá otro kit.',
+                'paso1_titulo'                     => 'Paso 1 · Escribí el nombre',
+                'paso1_label'                      => 'Nombre y apellido',
+                'paso1_ayuda'                      => 'Se imprime tal cual lo escribís, con acentos y mayúsculas.',
+                'paso2_titulo'                     => 'Paso 2 · Elegí el nivel',
+                'paso3_titulo'                     => 'Paso 3 · Revisá tu kit',
+                'paso3_ayuda'                      => 'Todo lo marcado va en tu kit. Destildá lo que no quieras.',
+                'sin_variacion'                    => 'Primero elegí el formato Impresas.',
+                'sin_etapa'                        => 'Elegí un nivel para armar tu kit.',
+                'sin_lineas'                       => 'Elegí al menos una etiqueta para armar tu kit.',
+                'mas_opciones'                     => '¿Sumamos más etiquetas?',
+                'elegir_label'                     => 'A medida',
+                'elegir_copy'                      => 'Elegís cada etiqueta a mano.',
+                'corte_label'                      => 'Cortadas y listas para pegar',
+                'corte_ayuda'                      => 'Destildá si las querés cortar vos.',
+                'materias_label'                   => 'Agregar materias',
+                'materias_ayuda'                   => 'Una materia por línea.',
+                'materias_placeholder'             => "Ej: Matemática\nLengua",
+                'materias_vacio'                   => 'Escribí al menos una materia.',
+                'vinilo_nota'                      => 'Más resistente al agua y a los roces. Se lava a mano con agua fría; no va en lavavajillas.',
+                'listas_pegar'                     => 'Listas para pegar',
+                'para_cortar'                      => 'Sin cortar',
+                'sugerir_materias'                 => 'Agregar materias a los cuadernos',
+                'ver_ajustar'                      => 'Ver y ajustar',
+                'volver'                           => 'Volver al paso a paso',
+                'reiniciar'                        => 'Empezar de nuevo',
+                'no_representable'                 => 'Estos cambios se editan acá. Para volver al paso a paso, empezá de nuevo.',
+                'cta'                              => 'Agregar este kit al carrito',
+                'total'                            => 'Total del kit',
+                'promo_par'                        => '2da plancha al 50%',
+                'promo_falta'                      => 'Sumá 1 plancha más y te sale al 50%.',
+                'ahorro'                           => 'Ahorrás %s en este kit',
+                'opciones_material_corte'          => 'Material y corte',
+                'opciones_material_corte_materias' => 'Material, corte y materias',
+                'opciones_corte'                   => 'Cambiar corte',
+                'opciones_materias'                => 'Agregar materias',
+                'opciones_material'                => 'Cambiar material',
             ],
             'etapas' => [
                 'jardin' => [
                     'label'      => 'Jardín',
-                    'card_copy'  => 'mochila, vasitos, lonchera, ropa',
-                    'sugerencia' => 'La mayoría de las familias de jardín también etiqueta la mochila y los útiles.',
+                    'card_copy'  => 'Mochila, lonchera y ropa',
+                    'sugerencia' => 'Muchas familias también agregan la mochila y los útiles.',
                     'lineas'     => [
                         'cuadernos' => [
                             'titulo'   => 'Tapers, vasos y lonchera',
@@ -87,7 +102,7 @@ if ( ! function_exists( 'mu_etiquetas_v2_get_config' ) ) {
                             'hint'     => [ 0, 30 ],
                         ],
                         'surtidas' => [
-                            'titulo'   => 'Surtidas para útiles y mochila',
+                            'titulo'   => 'Etiquetas surtidas',
                             'material' => 'papel',
                             'activa'   => false,
                             'qty'      => 0,
@@ -114,12 +129,12 @@ if ( ! function_exists( 'mu_etiquetas_v2_get_config' ) ) {
                 ],
                 'primaria' => [
                     'label'      => 'Primaria',
-                    'card_copy'  => 'cuadernos, lápices, cartuchera',
-                    'sugerencia' => 'La mayoría de las familias de primaria también etiqueta la ropa y la mochila.',
+                    'card_copy'  => 'Cuadernos, lápices y cartuchera',
+                    'sugerencia' => 'Muchas familias también agregan la ropa y la mochila.',
                     'sugerir_materias' => true,
                     'lineas'     => [
                         'cuadernos' => [
-                            'titulo'   => 'Cuadernos y carpetas (materias opt.)',
+                            'titulo'   => 'Cuadernos y carpetas',
                             'material' => 'papel',
                             'activa'   => true,
                             'qty'      => 1,
@@ -135,7 +150,7 @@ if ( ! function_exists( 'mu_etiquetas_v2_get_config' ) ) {
                             'hint'     => [ 30, 60 ],
                         ],
                         'surtidas' => [
-                            'titulo'   => 'Surtidas para útiles y botella',
+                            'titulo'   => 'Etiquetas surtidas',
                             'material' => 'vinilo',
                             'activa'   => true,
                             'qty'      => 1,
@@ -143,7 +158,7 @@ if ( ! function_exists( 'mu_etiquetas_v2_get_config' ) ) {
                             'hint'     => [ 40, 80 ],
                         ],
                         'ropa_premium' => [
-                            'titulo'   => 'Ropa',
+                            'titulo'   => 'Ropa clara y oscura',
                             'material' => null,
                             'activa'   => false,
                             'qty'      => 0,
@@ -162,12 +177,12 @@ if ( ! function_exists( 'mu_etiquetas_v2_get_config' ) ) {
                 ],
                 'secundaria' => [
                     'label'      => 'Secundaria',
-                    'card_copy'  => 'cuadernos, lapiceras, botella',
-                    'sugerencia' => 'La mayoría de las familias de secundaria también etiqueta la ropa y los lápices.',
+                    'card_copy'  => 'Cuadernos, lapiceras y botella',
+                    'sugerencia' => 'Muchas familias también agregan la ropa y los lápices.',
                     'sugerir_materias' => true,
                     'lineas'     => [
                         'cuadernos' => [
-                            'titulo'   => 'Cuadernos y carpetas (materias opt.)',
+                            'titulo'   => 'Cuadernos y carpetas',
                             'material' => 'papel',
                             'activa'   => true,
                             'qty'      => 1,
@@ -175,7 +190,7 @@ if ( ! function_exists( 'mu_etiquetas_v2_get_config' ) ) {
                             'hint'     => [ 12, 24 ],
                         ],
                         'surtidas' => [
-                            'titulo'   => 'Surtidas para lápices, lapiceras y botella',
+                            'titulo'   => 'Etiquetas surtidas',
                             'material' => 'vinilo',
                             'activa'   => true,
                             'qty'      => 1,
@@ -191,7 +206,7 @@ if ( ! function_exists( 'mu_etiquetas_v2_get_config' ) ) {
                             'hint'     => [ 0, 30 ],
                         ],
                         'ropa_premium' => [
-                            'titulo'   => 'Ropa',
+                            'titulo'   => 'Ropa clara y oscura',
                             'material' => null,
                             'activa'   => false,
                             'qty'      => 0,
@@ -201,8 +216,8 @@ if ( ! function_exists( 'mu_etiquetas_v2_get_config' ) ) {
                     ],
                 ],
                 'elegir' => [
-                    'label'      => 'Elegir yo',
-                    'card_copy'  => 'Armá tu kit a medida con todas las opciones',
+                    'label'      => 'A medida',
+                    'card_copy'  => 'Elegís cada etiqueta a mano.',
                     'sugerencia' => '',
                     'lineas'     => [],
                 ],
@@ -217,8 +232,8 @@ if ( ! function_exists( 'mu_etiquetas_v2_get_config' ) ) {
                     'corte_default'   => true,
                     'materias'        => true,
                     'medida'          => '6,5 × 3,5 cm',
-                    'uso'             => 'Cuadernos, carpetas, tapers, vasos, lonchera',
-                    'presentacion'    => 'Etiquetas 6,5 × 3,5 cm con espacio para datos',
+                    'uso'             => 'Cuadernos, carpetas, tapers, vasos y lonchera.',
+                    'presentacion'    => 'Etiquetas de 6,5 × 3,5 cm con espacio para datos',
                     'titulo_default'  => 'Cuadernos y carpetas',
                     'saving_label'    => 'etiquetas de cuadernos',
                 ],
@@ -231,9 +246,9 @@ if ( ! function_exists( 'mu_etiquetas_v2_get_config' ) ) {
                     'corte_default'   => true,
                     'materias'        => false,
                     'medida'          => 'Medidas surtidas',
-                    'uso'             => 'Útiles, mochila, botella, cartuchera',
-                    'presentacion'    => '40u mix: 5 de 5×3, 14 de 5×2, 9 de 5×1, 12 mini de 5×0,4',
-                    'titulo_default'  => 'Surtidas para útiles',
+                    'uso'             => 'Útiles, mochila, botella y cartuchera.',
+                    'presentacion'    => 'Mix de 4 tamaños (5 × 3 a 5 × 0,4 cm)',
+                    'titulo_default'  => 'Etiquetas surtidas',
                     'saving_label'    => 'etiquetas surtidas',
                 ],
                 'lapices' => [
@@ -246,8 +261,8 @@ if ( ! function_exists( 'mu_etiquetas_v2_get_config' ) ) {
                     'corte_default'   => true,
                     'materias'        => false,
                     'medida'          => '3,5 × 3 cm',
-                    'uso'             => 'Lápices, crayones, fibras, lapiceras',
-                    'presentacion'    => '30 u. de 3,5 × 3 cm; nombre doble para ambas caras',
+                    'uso'             => 'Lápices, crayones, fibras y lapiceras.',
+                    'presentacion'    => '3,5 × 3 cm · nombre doble para ambas caras',
                     'titulo_default'  => 'Lápices y crayones',
                     'saving_label'    => 'etiquetas para lápices',
                 ],
@@ -260,8 +275,8 @@ if ( ! function_exists( 'mu_etiquetas_v2_get_config' ) ) {
                     'corte_default'   => false,
                     'materias'        => false,
                     'medida'          => '44 × 18 mm',
-                    'uso'             => 'Ropa de algodón clara u oscura',
-                    'presentacion'    => '5u 44 × 18 mm, base blanca, algodón claro u oscuro, más resistente',
+                    'uso'             => 'Ropa de algodón clara u oscura.',
+                    'presentacion'    => '44 × 18 mm · base blanca',
                     'titulo_default'  => 'Ropa clara y oscura',
                     'saving_label'    => 'etiquetas de ropa',
                 ],
@@ -274,8 +289,8 @@ if ( ! function_exists( 'mu_etiquetas_v2_get_config' ) ) {
                     'corte_default'   => false,
                     'materias'        => false,
                     'medida'          => '44 × 18 mm',
-                    'uso'             => 'Ropa de algodón clara',
-                    'presentacion'    => '5u 44 × 18 mm, base transparente, algodón claro',
+                    'uso'             => 'Ropa de algodón clara.',
+                    'presentacion'    => '44 × 18 mm · base transparente',
                     'titulo_default'  => 'Ropa clara',
                     'saving_label'    => 'etiquetas de ropa',
                 ],
@@ -288,8 +303,8 @@ if ( ! function_exists( 'mu_etiquetas_v2_get_config' ) ) {
                     'corte_default'   => false,
                     'materias'        => false,
                     'medida'          => '48 × 19 mm',
-                    'uso'             => 'Mochila, campera, cartuchera',
-                    'presentacion'    => '5u 48 × 19 mm, mochila/campera/cartuchera, coser o pegar',
+                    'uso'             => 'Mochila, campera o cartuchera.',
+                    'presentacion'    => '48 × 19 mm · se cose o se pega',
                     'titulo_default'  => 'Mochila y campera',
                     'saving_label'    => 'etiquetas de tela',
                 ],
@@ -467,27 +482,42 @@ if ( ! function_exists( 'mu_etiquetas_v2_render_panel' ) ) {
         $etapas = isset( $config['etapas'] ) ? $config['etapas'] : [];
         ?>
         <div id="mu-v2-panel" class="mu-v2" data-mu-v2>
-            <div class="mu-v2-preview" data-mu-v2-preview>
-                <span class="mu-v2-preview-eyebrow"><?php echo esc_html( $textos['preview_eyebrow'] ?? 'Tu etiqueta' ); ?></span>
-                <span class="mu-v2-preview-name" data-mu-v2-preview-name><?php echo esc_html( $textos['preview_placeholder'] ?? 'Tu nombre' ); ?></span>
+            <div class="mu-v2-preview-wrap">
+                <div class="mu-v2-preview" data-mu-v2-preview>
+                    <span class="mu-v2-preview-eyebrow"><?php echo esc_html( $textos['preview_eyebrow'] ?? 'Vista previa' ); ?></span>
+                    <span class="mu-v2-preview-name" data-mu-v2-preview-name><?php echo esc_html( $textos['preview_placeholder'] ?? 'Tu nombre' ); ?></span>
+                </div>
+                <p class="mu-v2-nota"><?php echo esc_html( $textos['preview_nota'] ?? '' ); ?></p>
             </div>
-            <p class="mu-v2-nota"><?php echo esc_html( $textos['preview_nota'] ?? '' ); ?></p>
 
             <div class="mu-v2-aviso" id="mu-v2-aviso" role="status" hidden></div>
 
             <fieldset class="mu-v2-etapas-field">
-                <legend class="mu-v2-legend">¿Para qué etapa es?</legend>
+                <legend class="mu-v2-visually-hidden">Nivel</legend>
+                <h3 class="mu-v2-step-title"><?php echo esc_html( $textos['paso2_titulo'] ?? 'Paso 2 · Elegí el nivel' ); ?></h3>
                 <div class="mu-v2-etapas" id="mu-v2-etapas">
                     <?php foreach ( $etapas as $slug => $etapa ) : ?>
+                        <?php if ( 'elegir' === $slug ) { continue; } ?>
                         <button type="button" class="mu-v2-etapa" data-etapa="<?php echo esc_attr( $slug ); ?>" aria-pressed="false">
                             <span class="mu-v2-etapa-titulo"><?php echo esc_html( $etapa['label'] ?? $slug ); ?></span>
                             <span class="mu-v2-etapa-copy"><?php echo esc_html( $etapa['card_copy'] ?? '' ); ?></span>
                         </button>
                     <?php endforeach; ?>
                 </div>
+                <?php
+                $elegir = isset( $etapas['elegir'] ) ? $etapas['elegir'] : [];
+                $elegir_label = isset( $elegir['label'] ) ? $elegir['label'] : ( $textos['elegir_label'] ?? 'A medida' );
+                $elegir_copy = isset( $elegir['card_copy'] ) ? $elegir['card_copy'] : ( $textos['elegir_copy'] ?? '' );
+                ?>
+                <button type="button" class="mu-v2-etapa mu-v2-etapa--elegir" data-etapa="elegir" aria-pressed="false">
+                    <span class="mu-v2-etapa-titulo"><?php echo esc_html( $elegir_label ); ?></span>
+                    <span class="mu-v2-etapa-copy"><?php echo esc_html( $elegir_copy ); ?></span>
+                </button>
             </fieldset>
 
             <div class="mu-v2-body" id="mu-v2-body" hidden>
+                <h3 class="mu-v2-step-title"><?php echo esc_html( $textos['paso3_titulo'] ?? 'Paso 3 · Revisá tu kit' ); ?></h3>
+                <p class="mu-v2-step-help"><?php echo esc_html( $textos['paso3_ayuda'] ?? '' ); ?></p>
                 <div class="mu-v2-checks" id="mu-v2-checks"></div>
                 <div class="mu-v2-mas" id="mu-v2-mas" hidden></div>
 
@@ -525,10 +555,15 @@ if ( ! function_exists( 'mu_etiquetas_v2_enqueue' ) ) {
         }
 
         $uri = get_stylesheet_directory_uri();
-        $ver = defined( 'MU_CORE_VERSION' ) ? MU_CORE_VERSION : '2.1';
+        $base_ver = defined( 'MU_CORE_VERSION' ) ? MU_CORE_VERSION : '2.1';
+        $dir = function_exists( 'get_stylesheet_directory' ) ? get_stylesheet_directory() : '';
+        $js_path = $dir ? $dir . '/js/addon-etiquetas-v2.js' : '';
+        $css_path = $dir ? $dir . '/css/product-builder-v2.css' : '';
+        $js_ver = ( $js_path && file_exists( $js_path ) ) ? (string) filemtime( $js_path ) : $base_ver;
+        $css_ver = ( $css_path && file_exists( $css_path ) ) ? (string) filemtime( $css_path ) : $base_ver;
 
-        wp_enqueue_script( 'mu-addon-etiquetas-v2', "$uri/js/addon-etiquetas-v2.js", [ 'mu-addon-etiquetas' ], $ver, true );
-        wp_enqueue_style( 'mu-product-builder-v2', "$uri/css/product-builder-v2.css", [ 'mu-product-builder' ], $ver );
+        wp_enqueue_script( 'mu-addon-etiquetas-v2', "$uri/js/addon-etiquetas-v2.js", [ 'mu-addon-etiquetas' ], $js_ver, true );
+        wp_enqueue_style( 'mu-product-builder-v2', "$uri/css/product-builder-v2.css", [ 'mu-product-builder' ], $css_ver );
 
         if ( wp_script_is( 'mu-addon-etiquetas-v2', 'enqueued' ) ) {
             wp_localize_script( 'mu-addon-etiquetas-v2', 'MU_V2_Config', mu_etiquetas_v2_get_config() );

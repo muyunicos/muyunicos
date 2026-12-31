@@ -67,99 +67,131 @@ const MU_CONFIG = {
 
 const V2_CONFIG = {
     textos: {
+        preview_eyebrow: 'Vista previa',
         preview_placeholder: 'Tu nombre',
-        preview_nota: 'Este nombre va en todas las etiquetas del pedido.',
-        sin_variacion: 'Elegí el formato (Impresas) para armar tu kit.',
-        corte_label: 'Ya cortadas y listas para pegar',
-        materias_label: 'Imprimir materias',
+        preview_nota: 'Se imprime igual en todas las etiquetas de este kit. ¿Es para otro hijo? Sumá otro kit.',
+        paso1_titulo: 'Paso 1 · Escribí el nombre',
+        paso1_label: 'Nombre y apellido',
+        paso1_ayuda: 'Se imprime tal cual lo escribís, con acentos y mayúsculas.',
+        paso2_titulo: 'Paso 2 · Elegí el nivel',
+        paso3_titulo: 'Paso 3 · Revisá tu kit',
+        paso3_ayuda: 'Todo lo marcado va en tu kit. Destildá lo que no quieras.',
+        sin_variacion: 'Primero elegí el formato Impresas.',
+        sin_etapa: 'Elegí un nivel para armar tu kit.',
+        sin_lineas: 'Elegí al menos una etiqueta para armar tu kit.',
+        mas_opciones: '¿Sumamos más etiquetas?',
+        elegir_label: 'A medida',
+        elegir_copy: 'Elegís cada etiqueta a mano.',
+        corte_label: 'Cortadas y listas para pegar',
+        corte_ayuda: 'Destildá si las querés cortar vos.',
+        materias_label: 'Agregar materias',
+        materias_ayuda: 'Una materia por línea.',
+        materias_placeholder: 'Ej: Matemática\nLengua',
+        materias_vacio: 'Escribí al menos una materia.',
+        vinilo_nota: 'Más resistente al agua y a los roces. Se lava a mano con agua fría; no va en lavavajillas.',
+        listas_pegar: 'Listas para pegar',
+        para_cortar: 'Sin cortar',
+        sugerir_materias: 'Agregar materias a los cuadernos',
+        ver_ajustar: 'Ver y ajustar',
+        volver: 'Volver al paso a paso',
+        reiniciar: 'Empezar de nuevo',
+        no_representable: 'Estos cambios se editan acá. Para volver al paso a paso, empezá de nuevo.',
+        cta: 'Agregar este kit al carrito',
+        total: 'Total del kit',
         promo_par: '2da plancha al 50%',
-        ahorro: 'Ahorrás %s con la promo 2x1.5'
+        promo_falta: 'Sumá 1 plancha más y te sale al 50%.',
+        ahorro: 'Ahorrás %s en este kit',
+        opciones_material_corte: 'Material y corte',
+        opciones_material_corte_materias: 'Material, corte y materias',
+        opciones_corte: 'Cambiar corte',
+        opciones_materias: 'Agregar materias',
+        opciones_material: 'Cambiar material'
     },
     etapas: {
         jardin: {
             label: 'Jardín',
-            card_copy: 'mochila, vasitos, lonchera, ropa',
-            sugerencia: 'La mayoría de las familias de jardín también etiqueta la mochila y los útiles.',
+            card_copy: 'Mochila, lonchera y ropa',
+            sugerencia: 'Muchas familias también agregan la mochila y los útiles.',
             lineas: {
                 cuadernos: { titulo: 'Tapers, vasos y lonchera', material: 'vinilo', activa: true, qty: 1, min: 1, hint: [12, 24] },
                 ropa_premium: { titulo: 'Ropa clara y oscura', material: null, activa: true, qty: 2, min: 2, hint: [10, 25] },
                 lapices: { titulo: 'Lápices y crayones', material: 'papel', activa: false, qty: 0, min: 1, hint: [0, 30] },
-                surtidas: { titulo: 'Surtidas para útiles y mochila', material: 'papel', activa: false, qty: 0, min: 1, hint: [0, 40] },
+                surtidas: { titulo: 'Etiquetas surtidas', material: 'papel', activa: false, qty: 0, min: 1, hint: [0, 40] },
                 tela: { titulo: 'Mochila y campera', material: null, activa: false, qty: 0, min: 1, hint: [0, 5] },
                 ropa_clara: { titulo: 'Ropa clara', material: null, activa: false, qty: 0, min: 1, hint: [0, 10] }
             }
         },
         primaria: {
             label: 'Primaria',
-            card_copy: 'cuadernos, lápices, cartuchera',
-            sugerencia: 'La mayoría de las familias de primaria también etiqueta la ropa y la mochila.',
+            card_copy: 'Cuadernos, lápices y cartuchera',
+            sugerencia: 'Muchas familias también agregan la ropa y la mochila.',
             sugerir_materias: true,
             lineas: {
-                cuadernos: { titulo: 'Cuadernos y carpetas (materias opt.)', material: 'papel', activa: true, qty: 1, min: 1, hint: [6, 12] },
+                cuadernos: { titulo: 'Cuadernos y carpetas', material: 'papel', activa: true, qty: 1, min: 1, hint: [6, 12] },
                 lapices: { titulo: 'Lápices, crayones y fibras', material: 'papel', activa: true, qty: 1, min: 1, hint: [30, 60] },
-                surtidas: { titulo: 'Surtidas para útiles y botella', material: 'vinilo', activa: true, qty: 1, min: 1, hint: [40, 80] },
-                ropa_premium: { titulo: 'Ropa', material: null, activa: false, qty: 0, min: 1, hint: [0, 20] },
+                surtidas: { titulo: 'Etiquetas surtidas', material: 'vinilo', activa: true, qty: 1, min: 1, hint: [40, 80] },
+                ropa_premium: { titulo: 'Ropa clara y oscura', material: null, activa: false, qty: 0, min: 1, hint: [0, 20] },
                 tela: { titulo: 'Mochila y campera', material: null, activa: false, qty: 0, min: 1, hint: [0, 5] }
             }
         },
         secundaria: {
             label: 'Secundaria',
-            card_copy: 'cuadernos, lapiceras, botella',
-            sugerencia: 'La mayoría de las familias de secundaria también etiqueta la ropa y los lápices.',
+            card_copy: 'Cuadernos, lapiceras y botella',
+            sugerencia: 'Muchas familias también agregan la ropa y los lápices.',
             sugerir_materias: true,
             lineas: {
-                cuadernos: { titulo: 'Cuadernos y carpetas (materias opt.)', material: 'papel', activa: true, qty: 1, min: 1, hint: [12, 24] },
-                surtidas: { titulo: 'Surtidas para lápices, lapiceras y botella', material: 'vinilo', activa: true, qty: 1, min: 1, hint: [40, 80] },
+                cuadernos: { titulo: 'Cuadernos y carpetas', material: 'papel', activa: true, qty: 1, min: 1, hint: [12, 24] },
+                surtidas: { titulo: 'Etiquetas surtidas', material: 'vinilo', activa: true, qty: 1, min: 1, hint: [40, 80] },
                 lapices: { titulo: 'Lápices, crayones y fibras', material: 'papel', activa: false, qty: 0, min: 1, hint: [0, 30] },
-                ropa_premium: { titulo: 'Ropa', material: null, activa: false, qty: 0, min: 1, hint: [0, 10] }
+                ropa_premium: { titulo: 'Ropa clara y oscura', material: null, activa: false, qty: 0, min: 1, hint: [0, 10] }
             }
         },
-        elegir: { label: 'Elegir yo', card_copy: 'Armá tu kit a medida con todas las opciones', sugerencia: '', lineas: {} }
+        elegir: { label: 'A medida', card_copy: 'Elegís cada etiqueta a mano.', sugerencia: '', lineas: {} }
     },
     lineas: {
         cuadernos: {
             item: 'plancha_cuadernos', unidades: 12,
             materiales: { papel: [], vinilo: ['vinilo'] }, material_default: 'papel',
             corte: true, corte_default: true, materias: true,
-            medida: '6,5 × 3,5 cm', uso: 'Cuadernos, carpetas, tapers, vasos, lonchera',
-            presentacion: 'Etiquetas 6,5 × 3,5 cm con espacio para datos',
+            medida: '6,5 × 3,5 cm', uso: 'Cuadernos, carpetas, tapers, vasos y lonchera.',
+            presentacion: 'Etiquetas de 6,5 × 3,5 cm con espacio para datos',
             titulo_default: 'Cuadernos y carpetas', saving_label: 'etiquetas de cuadernos'
         },
         surtidas: {
             item: 'plancha_surtidas', unidades: 40,
             materiales: { papel: [], vinilo: ['vinilo'] }, material_default: 'papel',
             corte: true, corte_default: true, materias: false,
-            medida: 'Medidas surtidas', uso: 'Útiles, mochila, botella, cartuchera',
-            presentacion: '40u mix: 5 de 5×3, 14 de 5×2, 9 de 5×1, 12 mini de 5×0,4',
-            titulo_default: 'Surtidas para útiles', saving_label: 'etiquetas surtidas'
+            medida: 'Medidas surtidas', uso: 'Útiles, mochila, botella y cartuchera.',
+            presentacion: 'Mix de 4 tamaños (5 × 3 a 5 × 0,4 cm)',
+            titulo_default: 'Etiquetas surtidas', saving_label: 'etiquetas surtidas'
         },
         lapices: {
             item: 'plancha_lapices', unidades: 30, mitades: 2,
             materiales: { papel: [] }, material_default: 'papel',
             corte: true, corte_default: true, materias: false,
-            medida: '3,5 × 3 cm', uso: 'Lápices, crayones, fibras, lapiceras',
-            presentacion: '30 u. de 3,5 × 3 cm; nombre doble para ambas caras',
+            medida: '3,5 × 3 cm', uso: 'Lápices, crayones, fibras y lapiceras.',
+            presentacion: '3,5 × 3 cm · nombre doble para ambas caras',
             titulo_default: 'Lápices y crayones', saving_label: 'etiquetas para lápices'
         },
         ropa_premium: {
             item: 'plancha_ropa_oscura', unidades: 5, materiales: [], material_fijo: 'Transfer premium',
             corte: false, corte_default: false, materias: false,
-            medida: '44 × 18 mm', uso: 'Ropa de algodón clara u oscura',
-            presentacion: '5u 44 × 18 mm, base blanca, algodón claro u oscuro, más resistente',
+            medida: '44 × 18 mm', uso: 'Ropa de algodón clara u oscura.',
+            presentacion: '44 × 18 mm · base blanca',
             titulo_default: 'Ropa clara y oscura', saving_label: 'etiquetas de ropa'
         },
         ropa_clara: {
             item: 'plancha_ropa_clara', unidades: 5, materiales: [], material_fijo: 'Transfer clara',
             corte: false, corte_default: false, materias: false,
-            medida: '44 × 18 mm', uso: 'Ropa de algodón clara',
-            presentacion: '5u 44 × 18 mm, base transparente, algodón claro',
+            medida: '44 × 18 mm', uso: 'Ropa de algodón clara.',
+            presentacion: '44 × 18 mm · base transparente',
             titulo_default: 'Ropa clara', saving_label: 'etiquetas de ropa'
         },
         tela: {
             item: 'plancha_tela_sintetica', unidades: 5, materiales: [], material_fijo: 'Tela sintética',
             corte: false, corte_default: false, materias: false,
-            medida: '48 × 19 mm', uso: 'Mochila, campera, cartuchera',
-            presentacion: '5u 48 × 19 mm, mochila/campera/cartuchera, coser o pegar',
+            medida: '48 × 19 mm', uso: 'Mochila, campera o cartuchera.',
+            presentacion: '48 × 19 mm · se cose o se pega',
             titulo_default: 'Mochila y campera', saving_label: 'etiquetas de tela'
         }
     }
@@ -200,7 +232,8 @@ function formulaV1(state, muConfig) {
 console.log('== API ==');
 check('expone version', typeof api.version === 'string' && /^\d+\.\d+\.\d+$/.test(api.version), api.version);
 check('expone init', typeof api.init === 'function');
-['unidadesVisibles', 'resumenCantidad', 'textoHint', 'ahorroLinea', 'previewNombre',
+['unidadesVisibles', 'resumenCantidad', 'textoHint', 'sufijoPrecioExtra',
+    'claveResumenOpciones', 'textoUso', 'ahorroLinea', 'previewNombre',
     'escaparHtml', 'patchSubmitJson', 'presetEtapaAEstado', 'snapshotDesdeLineas',
     'calcularTotales', 'mapearEstadoMu', 'necesitaResetV1'].forEach((fn) => {
     check('expone puro.' + fn, typeof puro[fn] === 'function');
@@ -304,16 +337,48 @@ check('cuadernos 2 planchas = 24u', puro.unidadesVisibles(V2_CONFIG.lineas.cuade
 check('surtidas 1 plancha = 40u', puro.unidadesVisibles(V2_CONFIG.lineas.surtidas, 1) === 40);
 check('lapices 1 plancha = 30u / 60 mitades',
     puro.unidadesVisibles(V2_CONFIG.lineas.lapices, 1) === 30
-    && /60 mitades/.test(puro.resumenCantidad(V2_CONFIG.lineas.lapices, 1)),
+    && puro.resumenCantidad(V2_CONFIG.lineas.lapices, 1) === '1 plancha trae 30 etiquetas · 60 mitades',
     puro.resumenCantidad(V2_CONFIG.lineas.lapices, 1));
 check('ropa 2 planchas = 10 etiquetas',
     puro.unidadesVisibles(V2_CONFIG.lineas.ropa_premium, 2) === 10
-    && /2 planchas = 10 etiquetas/.test(puro.resumenCantidad(V2_CONFIG.lineas.ropa_premium, 2)));
+    && puro.resumenCantidad(V2_CONFIG.lineas.ropa_premium, 2) === '2 planchas traen 10 etiquetas',
+    puro.resumenCantidad(V2_CONFIG.lineas.ropa_premium, 2));
 check('tela 5u / ropa clara 5u',
     puro.unidadesVisibles(V2_CONFIG.lineas.tela, 1) === 5
     && puro.unidadesVisibles(V2_CONFIG.lineas.ropa_clara, 1) === 5);
-check('hint 12-24', puro.textoHint({ hint: [12, 24] }) === 'Sugerido: 12 a 24 etiquetas');
-check('hint opcional 0-30', puro.textoHint({ hint: [0, 30] }) === 'Sugerido: hasta 30 etiquetas');
+check('resumen cuadernos 1 plancha', puro.resumenCantidad(V2_CONFIG.lineas.cuadernos, 1) === '1 plancha trae 12 etiquetas');
+check('resumen cuadernos 2 planchas', puro.resumenCantidad(V2_CONFIG.lineas.cuadernos, 2) === '2 planchas traen 24 etiquetas');
+check('resumen lapices 2 planchas = 60 etiquetas · 120 mitades',
+    puro.resumenCantidad(V2_CONFIG.lineas.lapices, 2) === '2 planchas traen 60 etiquetas · 120 mitades',
+    puro.resumenCantidad(V2_CONFIG.lineas.lapices, 2));
+check('hint cuadernos 12-24 / 12 = 1 a 2 planchas',
+    puro.textoHint(V2_CONFIG.etapas.jardin.lineas.cuadernos, V2_CONFIG.lineas.cuadernos) === 'Sugerido: 1 a 2 planchas',
+    puro.textoHint(V2_CONFIG.etapas.jardin.lineas.cuadernos, V2_CONFIG.lineas.cuadernos));
+check('hint ropa 10-25 / 5 con min 2 = 2 a 5 planchas',
+    puro.textoHint(V2_CONFIG.etapas.jardin.lineas.ropa_premium, V2_CONFIG.lineas.ropa_premium) === 'Sugerido: 2 a 5 planchas',
+    puro.textoHint(V2_CONFIG.etapas.jardin.lineas.ropa_premium, V2_CONFIG.lineas.ropa_premium));
+check('hint tela 0-5 / 5 = hasta 1 plancha',
+    puro.textoHint(V2_CONFIG.etapas.jardin.lineas.tela, V2_CONFIG.lineas.tela) === 'Sugerido: hasta 1 plancha',
+    puro.textoHint(V2_CONFIG.etapas.jardin.lineas.tela, V2_CONFIG.lineas.tela));
+check('hint iguales 12-12 / 12 = 1 plancha',
+    puro.textoHint({ hint: [12, 12], min: 1 }, V2_CONFIG.lineas.cuadernos) === 'Sugerido: 1 plancha',
+    puro.textoHint({ hint: [12, 12], min: 1 }, V2_CONFIG.lineas.cuadernos));
+
+/* ==================== 4b. Precios extra y opciones ==================== */
+console.log('== Precios extra y opciones ==');
+check('sufijo qty_dependent -> por plancha',
+    puro.sufijoPrecioExtra('vinilo', MU_CONFIG) === 'por plancha'
+    && puro.sufijoPrecioExtra('corte', MU_CONFIG) === 'por plancha');
+check('sufijo fixed_price -> total',
+    puro.sufijoPrecioExtra('materias', MU_CONFIG) === 'total');
+check('summary opciones por línea',
+    puro.claveResumenOpciones(true, true, true) === 'opciones_material_corte_materias'
+    && puro.claveResumenOpciones(true, true, false) === 'opciones_material_corte'
+    && puro.claveResumenOpciones(false, true, false) === 'opciones_corte'
+    && puro.claveResumenOpciones(false, false, true) === 'opciones_materias'
+    && puro.claveResumenOpciones(true, false, false) === 'opciones_material');
+check('textoUso arma "Para ..." en minúscula',
+    puro.textoUso('Cuadernos, carpetas, tapers, vasos y lonchera.') === 'Para cuadernos, carpetas, tapers, vasos y lonchera.');
 
 /* ==================== 5. Totales / ahorro ==================== */
 console.log('== Totales y ahorro ==');
@@ -562,8 +627,8 @@ check('JS: patch de submit sobre mu_data_input',
     /patchSubmitJson/.test(jsSinCom) && /mu_data_input/.test(jsSinCom));
 check('JS: estado digitales/impresas/sin variación',
     /digitales/.test(jsSinCom) && /impresas/.test(jsSinCom) && /sinVariacion/.test(jsSinCom));
-check('JS: Ver y ajustar / Volver al asistente / Reiniciar',
-    /Ver y ajustar|ver_ajustar/.test(js) && /Volver al asistente|volver/.test(js) && /Reiniciar kit/.test(js));
+check('JS: Ver y ajustar / Volver al paso a paso / Empezar de nuevo',
+    /Ver y ajustar|ver_ajustar/.test(js) && /Volver al paso a paso|volver/.test(js) && /Empezar de nuevo|reiniciar/.test(js));
 check('JS: no duplica precios (lee MU_Config)',
     /MU_Config/.test(jsSinCom) && /precioExtra/.test(jsSinCom));
 check('JS: reset condicional en aplicar con necesitaResetV1(prev, snap)',
@@ -577,6 +642,40 @@ check('JS: estados body ready/detalle',
 check('JS: aviso de materias nace oculto', /avisoMat\.hidden = true;/.test(jsSinCom));
 check('JS: badge de vinilo lee precioExtra("vinilo")',
     /matKey === 'vinilo'[\s\S]{0,220}precioExtra\('vinilo'\)/.test(jsSinCom));
+check('JS: badges usan sufijoPrecioExtra por plancha/total',
+    /badgePrecioExtra\(/.test(jsSinCom) && /sufijoPrecioExtra\(/.test(jsSinCom)
+    && /'por plancha'/.test(jsSinCom) && /'total'/.test(jsSinCom));
+check('JS: total simplificado sin ahorro-linea ni loop por línea',
+    !/ahorro-linea/.test(jsSinCom) && !/ahorroLinea\(st\.qty/.test(jsSinCom)
+    && /hayImpar/.test(jsSinCom) && /mu-v2-ahorro-total/.test(jsSinCom)
+    && /mu-v2-ahorro-falta/.test(jsSinCom));
+check('JS: initNombreV2 actualiza paso 1, aria-label y mueve preview',
+    /function initNombreV2/.test(jsSinCom) && /mu-o-section-header/.test(jsSinCom)
+    && /aria-label/.test(jsSinCom)
+    && /mu-v2-preview-wrap/.test(jsSinCom) && /appendChild\(wrap\)/.test(jsSinCom));
+check('JS: preview se busca en todo el documento',
+    /global\.document\.querySelector\('\[data-mu-v2-preview-name\]'\)/.test(jsSinCom));
+check('JS: hint usa unidades de la línea para planchas',
+    /function textoHint\(presetLine, lineDef\)/.test(jsSinCom)
+    && /textoHint\(presetLine, def\)/.test(jsSinCom) && /por plancha/.test(jsSinCom));
+check('JS: copy v2 sin 2x1.5, /u ni badge fijo',
+    !/2x1\.5/.test(jsSinCom) && !/\/u'/.test(jsSinCom) && !/ fijo'/.test(jsSinCom));
+check('PHP: copy v2 sin 2x1.5, /u, opt. ni Elegir yo',
+    !/2x1\.5/.test(phpSinCom) && !/\/u'/.test(phpSinCom)
+    && !/materias opt\./.test(phpSinCom) && !/Elegir yo/.test(phpSinCom));
+check('PHP: render pasos 2/3 con títulos y ayuda',
+    /mu-v2-step-title/.test(phpSinCom) && /mu-v2-step-help/.test(phpSinCom)
+    && /paso2_titulo/.test(phpSinCom) && /paso3_titulo/.test(phpSinCom)
+    && /paso3_ayuda/.test(phpSinCom));
+check('PHP: preview envuelto en .mu-v2-preview-wrap',
+    /mu-v2-preview-wrap/.test(phpSinCom) && /data-mu-v2-preview/.test(phpSinCom)
+    && /mu-v2-nota/.test(phpSinCom));
+check('PHP: etapas con 3 niveles y A medida separado',
+    /mu-v2-etapa--elegir/.test(phpSinCom) && /data-etapa="elegir"/.test(phpSinCom)
+    && /'elegir' === \$slug/.test(phpSinCom));
+check('PHP: cache-bust de assets v2 con filemtime y fallback',
+    /filemtime\( \$js_path \)/.test(phpSinCom) && /filemtime\( \$css_path \)/.test(phpSinCom)
+    && /MU_CORE_VERSION/.test(phpSinCom));
 check('PHP: helper normaliza IDs y lo usan ids + handlers de ids',
     /function mu_etiquetas_v2_normalizar_ids\( \$valor \)/.test(phpSinCom)
     && /function mu_etiquetas_v2_ids\(\)[\s\S]*?return mu_etiquetas_v2_normalizar_ids\( get_option/.test(phpSinCom)
@@ -639,6 +738,24 @@ check('CSS: selectores del retorno scopeados bajo body.mu-v2-detalle',
 check('CSS: hidden y foco incluyen el scope detalle',
     /body\.mu-v2-detalle \.mu-v2-volver-wrap \[hidden\]/.test(cssSinCom)
     && /body\.mu-v2-detalle \.mu-v2-volver-wrap :focus-visible/.test(cssSinCom));
+check('CSS: tokens de marca reemplazan acento violeta',
+    /--v2-accent:\s*var\(--primario, #2B9FCF\)/.test(cssSinCom)
+    && /--v2-accent-soft:\s*#eef6fc/.test(cssSinCom)
+    && /--v2-highlight:\s*var\(--secundario, #FFD77A\)/.test(cssSinCom)
+    && /--v2-ink:\s*var\(--texto, #277292\)/.test(cssSinCom)
+    && !/--mu-builder-accent/.test(cssSinCom));
+check('CSS: etapas 3 columnas desktop y 1 columna móvil',
+    /grid-template-columns: repeat\(3, minmax\(0, 1fr\)\)/.test(cssSinCom)
+    && /grid-template-columns: 1fr/.test(cssSinCom));
+check('CSS: A medida es botón secundario punteado',
+    /\.mu-v2-etapa--elegir[\s\S]*?dashed/.test(cssSinCom));
+check('CSS: nombre reestilizado como tarjeta y foco azul',
+    /body\.mu-v2-ready #mu-nombre-container \{[\s\S]*?border: 2px solid var\(--v2-line\)/.test(cssSinCom)
+    && /body\.mu-v2-ready #mu-nombre-container :focus-visible/.test(cssSinCom));
+check('CSS: detalles con chevron y cuerpo claro',
+    /\.mu-v2-options-summary::after/.test(cssSinCom) && /content: '▾'/.test(cssSinCom)
+    && /\.mu-v2-options-body[\s\S]*?background: #f7fbfd/.test(cssSinCom));
+check('CSS: disabled con opacidad 0.4', /\.mu-v2-btn-sec:disabled[\s\S]*?opacity: 0\.4/.test(cssSinCom));
 
 /* ==================== 10. Config PHP vs fixture ==================== */
 console.log('== Config PHP vs fixture ==');
@@ -684,6 +801,45 @@ if (phpRun.error && phpRun.error.code === 'ENOENT') {
             });
         });
         check('config PHP etapas[slug].lineas[id] activa/qty/min/material/hint = fixture', etapasOk);
+
+        const textosOk = Object.keys(V2_CONFIG.textos).every((k) => (
+            cfgPhp.textos && cfgPhp.textos[k] === V2_CONFIG.textos[k]
+        ));
+        check('config PHP textos = fixture', textosOk);
+
+        const etapasCopyOk = Object.keys(V2_CONFIG.etapas).every((slug) => {
+            const f = V2_CONFIG.etapas[slug];
+            const p = etapasPhp[slug] || {};
+            if (p.label !== f.label || p.card_copy !== f.card_copy || p.sugerencia !== f.sugerencia) {
+                return false;
+            }
+            const fPreset = f.lineas || {};
+            const pPreset = p.lineas || {};
+            return Object.keys(fPreset).every((id) => (pPreset[id] || {}).titulo === fPreset[id].titulo);
+        });
+        check('config PHP etapas label/card_copy/sugerencia/titulos = fixture', etapasCopyOk);
+
+        const lineasCopyOk = Object.keys(V2_CONFIG.lineas).every((id) => {
+            const f = V2_CONFIG.lineas[id];
+            const p = lineasPhp[id] || {};
+            return p.presentacion === f.presentacion
+                && p.uso === f.uso
+                && p.medida === f.medida
+                && p.material_fijo === f.material_fijo
+                && p.titulo_default === f.titulo_default;
+        });
+        check('config PHP lineas presentacion/uso/medida/material_fijo = fixture', lineasCopyOk);
+
+        const cfgTxt = JSON.stringify(cfgPhp);
+        check('config v2 sin 2x1.5, /u, opt., Elegir yo ni asistente',
+            !/2x1\.5/.test(cfgTxt) && !/\/u\b/.test(cfgTxt) && !/opt\./.test(cfgTxt)
+            && !/Elegir yo/.test(cfgTxt) && !/asistente/i.test(cfgTxt));
+        check('config v2 incluye claves nuevas de pasos y opciones',
+            ['paso1_titulo', 'paso1_label', 'paso1_ayuda', 'paso2_titulo', 'paso3_titulo',
+                'paso3_ayuda', 'sin_lineas', 'elegir_label', 'elegir_copy', 'materias_placeholder',
+                'sugerir_materias', 'opciones_material_corte', 'opciones_material_corte_materias',
+                'opciones_corte', 'opciones_materias', 'opciones_material']
+                .every((k) => typeof cfgPhp.textos[k] === 'string' && cfgPhp.textos[k].length > 0));
     }
 }
 

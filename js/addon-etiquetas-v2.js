@@ -184,25 +184,61 @@
         return Math.max(0, aEntero(qty, 0)) * u;
     }
 
+    function planchasTxt(n) {
+        n = Math.max(0, aEntero(n, 0));
+        return n === 1 ? '1 plancha' : n + ' planchas';
+    }
+
     function resumenCantidad(lineDef, qty) {
         qty = Math.max(0, aEntero(qty, 0));
-        var planchas = qty === 1 ? '1 plancha' : qty + ' planchas';
         var u = unidadesVisibles(lineDef, qty);
-        var txt = planchas + ' = ' + u + ' etiquetas';
+        var etiquetas = u === 1 ? 'etiqueta' : 'etiquetas';
+        var txt = (qty === 1 ? '1 plancha trae ' : qty + ' planchas traen ')
+            + u + ' ' + etiquetas;
         if (lineDef && lineDef.mitades && qty > 0) {
-            txt += ' (' + (u * Number(lineDef.mitades)) + ' mitades)';
+            var mitades = u * Number(lineDef.mitades);
+            txt += ' · ' + mitades + (mitades === 1 ? ' mitad' : ' mitades');
         }
         return txt;
     }
 
-    function textoHint(presetLine) {
+    function textoHint(presetLine, lineDef) {
         var hint = presetLine && presetLine.hint;
         if (!hint || !hint.length) { return ''; }
         var min = aEntero(hint[0], 0);
         var max = aEntero(hint[1], 0);
-        if (min === 0 && max > 0) { return 'Sugerido: hasta ' + max + ' etiquetas'; }
-        if (min === max) { return 'Sugerido: ' + min + ' etiquetas'; }
-        return 'Sugerido: ' + min + ' a ' + max + ' etiquetas';
+        var units = Math.max(1, aEntero(lineDef && lineDef.unidades, 1));
+        var baseMin = Math.max(1, aEntero(presetLine && presetLine.min, 1));
+        var minP = Math.max(baseMin, Math.ceil(min / units));
+        var maxP = Math.max(minP, Math.ceil(max / units));
+        if (min === 0) { return 'Sugerido: hasta ' + planchasTxt(maxP); }
+        if (minP === maxP) { return 'Sugerido: ' + planchasTxt(minP); }
+        return 'Sugerido: ' + minP + ' a ' + planchasTxt(maxP);
+    }
+
+    function sufijoPrecioExtra(key, config) {
+        var conf = config || muCfg || (global && global.MU_Config);
+        var defs = conf && conf.extras_definitions;
+        var def = defs && defs[key];
+        if (!def) { return ''; }
+        return def.type === 'fixed_price' ? 'total' : 'por plancha';
+    }
+
+    function claveResumenOpciones(tieneMateriales, tieneCorte, tieneMaterias) {
+        if (tieneMateriales && tieneCorte && tieneMaterias) { return 'opciones_material_corte_materias'; }
+        if (tieneMateriales && tieneCorte) { return 'opciones_material_corte'; }
+        if (tieneMateriales && tieneMaterias) { return 'opciones_material_corte_materias'; }
+        if (tieneCorte) { return 'opciones_corte'; }
+        if (tieneMateriales) { return 'opciones_material'; }
+        if (tieneMaterias) { return 'opciones_materias'; }
+        return '';
+    }
+
+    function textoUso(uso) {
+        var s = (uso === null || uso === undefined) ? '' : String(uso);
+        s = s.replace(/^\s+|\s+$/g, '');
+        if (!s) { return ''; }
+        return 'Para ' + s.charAt(0).toLowerCase() + s.slice(1);
     }
 
     function previewNombre(valor, max) {
@@ -403,6 +439,9 @@
         unidadesVisibles: unidadesVisibles,
         resumenCantidad: resumenCantidad,
         textoHint: textoHint,
+        sufijoPrecioExtra: sufijoPrecioExtra,
+        claveResumenOpciones: claveResumenOpciones,
+        textoUso: textoUso,
         ahorroLinea: ahorroLinea,
         previewNombre: previewNombre,
         escaparHtml: escaparHtml,
@@ -423,6 +462,7 @@
     var modoDetalle = false;
     var necesitaResync = true;
     var variacionValida = null;
+    var nombreV2Listo = false;
 
     var cfg = null;
     var muCfg = null;
@@ -472,6 +512,11 @@
         var defs = muCfg && muCfg.extras_definitions;
         if (defs && defs[key]) { return Number(defs[key].precio) || 0; }
         return 0;
+    }
+
+    function badgePrecioExtra(key) {
+        var sufijo = sufijoPrecioExtra(key);
+        return '+ ' + dinero(precioExtra(key)) + (sufijo ? ' ' + sufijo : '');
     }
 
     function textoCfg(key, fallback) {
@@ -549,8 +594,14 @@
         var tieneMaterias = !!def.materias;
         if (!tieneMateriales && !tieneCorte && !tieneMaterias) { return null; }
 
+        var claveResumen = claveResumenOpciones(tieneMateriales, tieneCorte, tieneMaterias);
+        var resumenFallback = 'Material y corte';
+        if (claveResumen === 'opciones_material_corte_materias') { resumenFallback = 'Material, corte y materias'; }
+        else if (claveResumen === 'opciones_corte') { resumenFallback = 'Cambiar corte'; }
+        else if (claveResumen === 'opciones_materias') { resumenFallback = 'Agregar materias'; }
+        else if (claveResumen === 'opciones_material') { resumenFallback = 'Cambiar material'; }
         var detalles = crear('details', 'mu-v2-options');
-        var summary = crear('summary', 'mu-v2-options-summary', textoCfg('opciones', 'Opciones'));
+        var summary = crear('summary', 'mu-v2-options-summary', textoCfg(claveResumen, resumenFallback));
         detalles.appendChild(summary);
         var cuerpo = crear('div', 'mu-v2-options-body');
         detalles.appendChild(cuerpo);
@@ -573,8 +624,7 @@
                     lab.appendChild(input);
                     lab.appendChild(crear('span', 'mu-v2-radio-label', etiquetaMaterial(def, matKey)));
                     if (matKey === 'vinilo' && precioExtra('vinilo') > 0) {
-                        lab.appendChild(crear('span', 'mu-v2-price-badge',
-                            '+ ' + dinero(precioExtra('vinilo')) + '/u'));
+                        lab.appendChild(crear('span', 'mu-v2-price-badge', badgePrecioExtra('vinilo')));
                     }
                     fs.appendChild(lab);
                 })(matClaves[i]);
@@ -600,8 +650,8 @@
                 refrescarTotal();
             });
             var txtCorte = crear('span', 'mu-v2-opcion-texto');
-            txtCorte.appendChild(crear('span', null, textoCfg('corte_label', 'Ya cortadas y listas para pegar')));
-            txtCorte.appendChild(crear('span', 'mu-v2-price-badge', '+ ' + dinero(precioExtra('corte')) + '/u'));
+            txtCorte.appendChild(crear('span', null, textoCfg('corte_label', 'Cortadas y listas para pegar')));
+            txtCorte.appendChild(crear('span', 'mu-v2-price-badge', badgePrecioExtra('corte')));
             labCorte.appendChild(chkCorte);
             labCorte.appendChild(txtCorte);
             cuerpo.appendChild(labCorte);
@@ -615,8 +665,8 @@
             chkMat.setAttribute('data-mu-v2-materias', '1');
             chkMat.checked = !!st.materias;
             var txtMat = crear('span', 'mu-v2-opcion-texto');
-            txtMat.appendChild(crear('span', null, textoCfg('materias_label', 'Imprimir materias')));
-            txtMat.appendChild(crear('span', 'mu-v2-price-badge', '+ ' + dinero(precioExtra('materias')) + ' fijo'));
+            txtMat.appendChild(crear('span', null, textoCfg('materias_label', 'Agregar materias')));
+            txtMat.appendChild(crear('span', 'mu-v2-price-badge', badgePrecioExtra('materias')));
             labMat.appendChild(chkMat);
             labMat.appendChild(txtMat);
 
@@ -624,7 +674,7 @@
             wrapTexto.hidden = !st.materias;
             var ta = crear('textarea', 'mu-v2-textarea');
             ta.setAttribute('data-mu-v2-texto-materias', '1');
-            ta.placeholder = 'Ej: Matemática\nLengua...';
+            ta.placeholder = textoCfg('materias_placeholder', 'Ej: Matemática\nLengua');
             ta.value = st.textoMaterias || '';
             ta.setAttribute('aria-label', 'Materias');
             var avisoMat = crear('p', 'mu-v2-option-help mu-v2-materias-aviso', textoCfg('materias_vacio', ''));
@@ -684,7 +734,7 @@
             fila.appendChild(crear('p', 'mu-v2-line-presentacion', def.presentacion));
         }
         if (def.uso) {
-            fila.appendChild(crear('p', 'mu-v2-line-uso', 'Usos: ' + def.uso));
+            fila.appendChild(crear('p', 'mu-v2-line-uso', textoUso(def.uso)));
         }
 
         var lineaMeta = crear('p', 'mu-v2-line-meta');
@@ -697,7 +747,7 @@
         fila.appendChild(lineaMeta);
 
         if (!esActiva) {
-            var hintOpt = textoHint(presetLine);
+            var hintOpt = textoHint(presetLine, def);
             if (hintOpt) {
                 fila.appendChild(crear('p', 'mu-v2-hint', hintOpt));
             }
@@ -705,11 +755,13 @@
         }
 
         if (def.corte) {
-            var status = crear('p', 'mu-v2-line-status', st.corte ? textoCfg('listas_pegar', 'Listas para pegar') : textoCfg('para_cortar', 'Para cortar en casa'));
+            var status = crear('p', 'mu-v2-line-status', st.corte ? textoCfg('listas_pegar', 'Listas para pegar') : textoCfg('para_cortar', 'Sin cortar'));
             status.setAttribute('data-mu-v2-status', '1');
             status.classList.toggle('mu-v2-status--corte', !st.corte);
             fila.appendChild(status);
         }
+
+        var franja = crear('div', 'mu-v2-cantidad');
 
         var stepper = crear('div', 'mu-v2-stepper');
         var btnMenos = crear('button', 'mu-v2-step', '−');
@@ -732,16 +784,17 @@
         stepper.appendChild(btnMenos);
         stepper.appendChild(qtySpan);
         stepper.appendChild(btnMas);
-        fila.appendChild(stepper);
+        franja.appendChild(stepper);
 
         var unidades = crear('p', 'mu-v2-units', resumenCantidad(def, st.qty));
         unidades.setAttribute('data-mu-v2-units', '1');
-        fila.appendChild(unidades);
+        franja.appendChild(unidades);
 
-        var hint = textoHint(presetLine);
+        var hint = textoHint(presetLine, def);
         if (hint) {
-            fila.appendChild(crear('p', 'mu-v2-hint', hint));
+            franja.appendChild(crear('p', 'mu-v2-hint', hint));
         }
+        fila.appendChild(franja);
 
         var opciones = crearOpcionesLinea(id, presetLine, def, st);
         if (opciones) { fila.appendChild(opciones); }
@@ -772,8 +825,8 @@
             }
         });
         var txt = crear('span', 'mu-v2-opcion-texto');
-        txt.appendChild(crear('span', null, 'Materias impresas para cuadernos'));
-        txt.appendChild(crear('span', 'mu-v2-price-badge', '+ ' + dinero(precioExtra('materias')) + ' fijo'));
+        txt.appendChild(crear('span', null, textoCfg('sugerir_materias', 'Agregar materias a los cuadernos')));
+        txt.appendChild(crear('span', 'mu-v2-price-badge', badgePrecioExtra('materias')));
         lab.appendChild(chk);
         lab.appendChild(txt);
         wrap.appendChild(lab);
@@ -809,7 +862,7 @@
         vaciar(masEl);
 
         if (!activas.length) {
-            checksEl.appendChild(crear('p', 'mu-v2-vacio', 'Marcá alguna línea para armar tu kit.'));
+            checksEl.appendChild(crear('p', 'mu-v2-vacio', textoCfg('sin_lineas', 'Elegí al menos una etiqueta para armar tu kit.')));
         }
         for (var i = 0; i < activas.length; i++) {
             checksEl.appendChild(crearFilaLinea(activas[i], preset[activas[i]], true));
@@ -826,7 +879,7 @@
         }
 
         masEl.hidden = false;
-        masEl.appendChild(crear('h4', 'mu-v2-mas-titulo', textoCfg('mas_opciones', 'Sumar más etiquetas')));
+        masEl.appendChild(crear('h4', 'mu-v2-mas-titulo', textoCfg('mas_opciones', '¿Sumamos más etiquetas?')));
         if (etapaCfg.sugerencia) {
             masEl.appendChild(crear('p', 'mu-v2-mas-sugerencia', etapaCfg.sugerencia));
         }
@@ -854,7 +907,7 @@
 
         var status = fila.querySelector('[data-mu-v2-status]');
         if (status) {
-            status.textContent = st.corte ? textoCfg('listas_pegar', 'Listas para pegar') : textoCfg('para_cortar', 'Para cortar en casa');
+            status.textContent = st.corte ? textoCfg('listas_pegar', 'Listas para pegar') : textoCfg('para_cortar', 'Sin cortar');
             status.classList.toggle('mu-v2-status--corte', !st.corte);
         }
 
@@ -1050,32 +1103,19 @@
         var snap = snapshotDesdeLineas(state.etapa, state.lineas, cfg);
         var tot = calcularTotales(snap, muCfg);
 
+        var hayImpar = false;
         for (var id in state.lineas) {
             if (!Object.prototype.hasOwnProperty.call(state.lineas, id)) { continue; }
             var st = state.lineas[id];
-            if (!st || !st.activa || !(st.qty > 0)) { continue; }
-            var def = cfg.lineas[id] || {};
-            var itemCfg = muCfg && muCfg.items && muCfg.items[def.item];
-            var precio = itemCfg ? Number(itemCfg.precio) || 0 : 0;
-            if (!precio) { continue; }
-
-            var label = def.saving_label || def.titulo_default || id;
-            var u = unidadesVisibles(def, st.qty);
-
-            if (st.qty >= 2) {
-                var ahorro = ahorroLinea(st.qty, precio);
-                ahorroEl.appendChild(crear('p', 'mu-v2-ahorro-linea',
-                    u + ' ' + label + ': ' + textoCfg('promo_par', '2da plancha al 50%') + ' → ahorrás ' + dinero(ahorro)));
-            }
-            if (st.qty % 2 === 1) {
-                ahorroEl.appendChild(crear('p', 'mu-v2-ahorro-falta',
-                    label.charAt(0).toUpperCase() + label.slice(1) + ': ' + textoCfg('promo_falta', 'Con 1 plancha más pagás la segunda al 50%')));
-            }
+            if (st && st.activa && st.qty > 0 && st.qty % 2 === 1) { hayImpar = true; }
         }
 
         if (tot.ahorro > 0) {
-            var plantilla = textoCfg('ahorro', 'Ahorrás %s con la promo 2x1.5');
+            var plantilla = textoCfg('ahorro', 'Ahorrás %s en este kit');
             ahorroEl.appendChild(crear('p', 'mu-v2-ahorro-total', plantilla.replace('%s', dinero(tot.ahorro))));
+        }
+        if (hayImpar) {
+            ahorroEl.appendChild(crear('p', 'mu-v2-ahorro-falta', textoCfg('promo_falta', 'Sumá 1 plancha más y te sale al 50%.')));
         }
     }
 
@@ -1136,6 +1176,10 @@
     function entrarReady() {
         global.document.body.classList.add('mu-v2-ready');
         global.document.body.classList.remove('mu-v2-detalle');
+        if (!nombreV2Listo) {
+            nombreV2Listo = true;
+            initNombreV2();
+        }
         aplicarCtaLabel();
     }
 
@@ -1153,7 +1197,7 @@
 
     function mostrarAvisoSinVariacion() {
         if (!avisoEl) { return; }
-        avisoEl.textContent = textoCfg('sin_variacion', 'Elegí el formato (Impresas) para armar tu kit.');
+        avisoEl.textContent = textoCfg('sin_variacion', 'Primero elegí el formato Impresas.');
         avisoEl.hidden = false;
     }
 
@@ -1250,7 +1294,7 @@
         wrap.id = 'mu-v2-volver-wrap';
         wrap.hidden = true;
 
-        var btn = crear('button', 'mu-v2-btn-volver', textoCfg('volver', 'Volver al asistente'));
+        var btn = crear('button', 'mu-v2-btn-volver', textoCfg('volver', 'Volver al paso a paso'));
         btn.type = 'button';
         btn.id = 'mu-v2-volver';
         btn.addEventListener('click', volverAlAsistente);
@@ -1261,7 +1305,7 @@
         aviso.hidden = true;
         wrap.appendChild(aviso);
 
-        var reset = crear('button', 'mu-v2-btn-reset', textoCfg('reiniciar', 'Reiniciar kit y volver al asistente'));
+        var reset = crear('button', 'mu-v2-btn-reset', textoCfg('reiniciar', 'Empezar de nuevo'));
         reset.type = 'button';
         reset.id = 'mu-v2-reset';
         reset.hidden = true;
@@ -1297,7 +1341,7 @@
         var aviso = byId('mu-v2-volver-aviso');
         var reset = byId('mu-v2-reset');
         if (aviso) {
-            aviso.textContent = textoCfg('no_representable', 'Este ajuste no se puede editar desde el asistente.');
+            aviso.textContent = textoCfg('no_representable', 'Estos cambios se editan acá. Para volver al paso a paso, empezá de nuevo.');
             aviso.hidden = false;
         }
         if (reset) { reset.hidden = false; }
@@ -1352,9 +1396,59 @@
     // 8. PREVIEW, SUBMIT Y EVENTOS
     // ========================================================================
 
+    function initNombreV2() {
+        var container = byId('mu-nombre-container');
+        if (!container) { return; }
+        container.classList.add('mu-v2-nombre');
+
+        var header = container.querySelector('.mu-o-section-header');
+        if (header) {
+            header.textContent = textoCfg('paso1_titulo', 'Paso 1 · Escribí el nombre');
+        }
+
+        var contenido = container.querySelector('.mu-o-section-content');
+        if (!contenido) { return; }
+
+        var label = contenido.querySelector('label[for="nombre_personalizado"]');
+        if (label) {
+            vaciar(label);
+            label.appendChild(global.document.createTextNode(textoCfg('paso1_label', 'Nombre y apellido') + ' '));
+            var req = crear('span', 'required', '*');
+            req.style.color = 'red';
+            label.appendChild(req);
+        }
+
+        var ayuda = null;
+        var hijos = contenido.children;
+        for (var i = 0; i < hijos.length; i++) {
+            var h = hijos[i];
+            if (h.tagName === 'DIV'
+                && h.id !== 'mu-nombre-error'
+                && !h.classList.contains('mu-case-controls')
+                && !h.classList.contains('mu-v2-preview-wrap')) {
+                ayuda = h;
+            }
+        }
+        if (ayuda) {
+            ayuda.classList.add('mu-v2-nombre-ayuda');
+            ayuda.removeAttribute('style');
+            ayuda.textContent = textoCfg('paso1_ayuda', 'Se imprime tal cual lo escribís, con acentos y mayúsculas.');
+        }
+
+        var caseBtns = contenido.querySelectorAll('.mu-btn-case');
+        for (var j = 0; j < caseBtns.length; j++) {
+            var t = (caseBtns[j].getAttribute('title') || '').toLowerCase();
+            caseBtns[j].setAttribute('aria-label', t.indexOf('primera') !== -1 ? 'Primera mayúscula' : 'MAYÚSCULAS');
+        }
+
+        var wrap = panel ? panel.querySelector('.mu-v2-preview-wrap') : null;
+        if (!wrap) { wrap = global.document.querySelector('.mu-v2-preview-wrap'); }
+        if (wrap) { contenido.appendChild(wrap); }
+    }
+
     function initPreview() {
         var input = byId('nombre_personalizado');
-        previewNameEl = panel ? panel.querySelector('[data-mu-v2-preview-name]') : null;
+        previewNameEl = global.document.querySelector('[data-mu-v2-preview-name]');
         if (!previewNameEl) { return; }
 
         function actualizar() {

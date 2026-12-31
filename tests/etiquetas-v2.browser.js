@@ -71,6 +71,18 @@ function pendiente(causa) {
     chk('v2 inicializada muestra panel y oculta v1',
         init.ready && !init.detalle && init.panelVisible && !init.v1Visible, JSON.stringify(init));
 
+    const elegirBtn = await page.evaluate(() => {
+        const b = document.querySelector('.mu-v2-etapa--elegir');
+        return {
+            existe: !!b,
+            label: b && b.querySelector('.mu-v2-etapa-titulo') ? b.querySelector('.mu-v2-etapa-titulo').textContent.trim() : '',
+            fueraDeGrid: !!(b && !b.closest('.mu-v2-etapas'))
+        };
+    });
+    chk('A medida es botón secundario fuera del grid de niveles',
+        elegirBtn.existe && elegirBtn.label === 'A medida' && elegirBtn.fueraDeGrid,
+        JSON.stringify(elegirBtn));
+
     // 2. Jardín default.
     // En ficha variable hay que tener un formato con variación válida para desbloquear etapas.
     let etapasListas = await page.evaluate(() => {
@@ -111,8 +123,48 @@ function pendiente(causa) {
     chk('Jardín default: total visible con precio de v1',
         jardin.totalVisible && jardin.precio.length > 0 && jardin.precio === jardin.v1Precio,
         JSON.stringify(jardin));
-    chk('Jardín default: ropa 2 planchas = 10 etiquetas', /2 planchas = 10 etiquetas/.test(jardin.ropa), jardin.ropa);
+    chk('Jardín default: ropa 2 planchas = 10 etiquetas',
+        /2 planchas traen 10 etiquetas/.test(jardin.ropa), jardin.ropa);
     chk('Jardín default: botón "Ver y ajustar"', /Ver y ajustar/.test(jardin.ver), jardin.ver);
+
+    const pasos = await page.evaluate(() => {
+        const nc = document.getElementById('mu-nombre-container');
+        const nameHeader = document.querySelector('#mu-nombre-container .mu-o-section-header');
+        const titulos = Array.from(document.querySelectorAll('.mu-v2-step-title'))
+            .filter((el) => el.offsetParent !== null).map((el) => el.textContent.trim());
+        const previewWrap = document.querySelector('.mu-v2-preview-wrap');
+        const hintC = document.querySelector('[data-linea="cuadernos"] .mu-v2-hint');
+        const hintTela = document.querySelector('[data-linea="tela"] .mu-v2-hint');
+        const ahorro = document.getElementById('mu-v2-ahorro');
+        const caseBtns = Array.from(document.querySelectorAll('#mu-nombre-container .mu-btn-case'))
+            .map((b) => b.getAttribute('aria-label') || '');
+        return {
+            nameHeader: nameHeader ? nameHeader.textContent.trim() : '',
+            titulos: titulos,
+            previewInside: !!(nc && previewWrap && nc.contains(previewWrap)),
+            caseBtns: caseBtns,
+            hintCuadernos: hintC ? hintC.textContent : '',
+            hintTela: hintTela ? hintTela.textContent : '',
+            ahorro: ahorro ? ahorro.textContent : '',
+            nudgeCount: document.querySelectorAll('.mu-v2-ahorro-falta').length
+        };
+    });
+    chk('Paso 1: título, preview dentro del bloque nombre y aria-label en Aa/AA',
+        /Paso 1/.test(pasos.nameHeader) && pasos.previewInside
+        && pasos.caseBtns.indexOf('Primera mayúscula') !== -1
+        && pasos.caseBtns.indexOf('MAYÚSCULAS') !== -1,
+        JSON.stringify({ h: pasos.nameHeader, inside: pasos.previewInside, btns: pasos.caseBtns }));
+    chk('Pasos 2 y 3 visibles',
+        pasos.titulos.some((t) => /Paso 2/.test(t)) && pasos.titulos.some((t) => /Paso 3/.test(t)),
+        JSON.stringify(pasos.titulos));
+    chk('hints en planchas',
+        /Sugerido: 1 a 2 planchas/.test(pasos.hintCuadernos)
+        && /Sugerido: hasta 1 plancha/.test(pasos.hintTela),
+        JSON.stringify({ cuadernos: pasos.hintCuadernos, tela: pasos.hintTela }));
+    chk('ahorro total sin 2x1.5 y nudge único',
+        /Ahorrás/.test(pasos.ahorro) && /Sumá 1 plancha más/.test(pasos.ahorro)
+        && !/2x1\.5/.test(pasos.ahorro) && pasos.nudgeCount <= 1,
+        pasos.ahorro);
 
     // 3. Stepper, material, corte y materias.
     await page.click('[data-linea="cuadernos"] .mu-v2-options-summary');
@@ -149,8 +201,9 @@ function pendiente(causa) {
             badge: lab && lab.querySelector('.mu-v2-price-badge') ? lab.querySelector('.mu-v2-price-badge').textContent : ''
         };
     });
-    chk('material vinilo muestra nota y badge de recargo',
-        vinilo.notaVisible && /\+\s.+/.test(vinilo.badge), JSON.stringify(vinilo));
+    chk('material vinilo muestra nota y badge por plancha',
+        vinilo.notaVisible && /\+\s.+/.test(vinilo.badge) && /por plancha/.test(vinilo.badge),
+        JSON.stringify(vinilo));
 
     const corteAntes = await page.evaluate(() => {
         const c = document.querySelector('[data-linea="cuadernos"] [data-mu-v2-corte]');
@@ -163,8 +216,8 @@ function pendiente(causa) {
         const s = document.querySelector('[data-linea="cuadernos"] [data-mu-v2-status]');
         return { checked: c ? c.checked : null, status: s ? s.textContent : '' };
     });
-    chk('corte alterna estado y texto', corteAntes === true && corteDespues.checked === false
-        && /Para cortar/.test(corteDespues.status), JSON.stringify(corteDespues));
+    chk('corte alterna estado y texto "Sin cortar"', corteAntes === true && corteDespues.checked === false
+        && /Sin cortar/.test(corteDespues.status), JSON.stringify(corteDespues));
 
     await page.click('[data-linea="cuadernos"] [data-mu-v2-materias]');
     await esperar(300);
@@ -194,15 +247,18 @@ function pendiente(causa) {
         const b = document.body;
         const v1 = document.getElementById('mu-builder-container');
         const wrap = document.getElementById('mu-v2-volver-wrap');
+        const btn = document.getElementById('mu-v2-volver');
         return {
             detalle: b.classList.contains('mu-v2-detalle'),
             ready: b.classList.contains('mu-v2-ready'),
             v1Visible: !!v1 && v1.offsetParent !== null,
-            wrapVisible: !!wrap && !wrap.hidden && wrap.offsetParent !== null
+            wrapVisible: !!wrap && !wrap.hidden && wrap.offsetParent !== null,
+            volver: btn ? btn.textContent.trim() : ''
         };
     });
-    chk('"Ver y ajustar" cambia a detalle con v1 visible y retorno',
-        detalle.detalle && !detalle.ready && detalle.v1Visible && detalle.wrapVisible,
+    chk('"Ver y ajustar" cambia a detalle con v1 visible y retorno "Volver al paso a paso"',
+        detalle.detalle && !detalle.ready && detalle.v1Visible && detalle.wrapVisible
+        && /Volver al paso a paso/.test(detalle.volver),
         JSON.stringify(detalle));
 
     await page.click('#mu-v2-volver');
@@ -216,7 +272,7 @@ function pendiente(causa) {
                 ? document.querySelector('[data-linea="cuadernos"] .mu-v2-line-check').checked : null
         };
     });
-    chk('"Volver al asistente" restaura ready y quita detalle',
+    chk('"Volver al paso a paso" restaura ready y quita detalle',
         vuelta.ready && !vuelta.detalle && vuelta.activa === true, JSON.stringify(vuelta));
 
     await page.evaluate(() => {
@@ -232,11 +288,14 @@ function pendiente(causa) {
             detalle: b.classList.contains('mu-v2-detalle'),
             ready: b.classList.contains('mu-v2-ready'),
             avisoVisible: !!aviso && !aviso.hidden,
-            resetVisible: !!reset && !reset.hidden
+            avisoTexto: aviso ? aviso.textContent.trim() : '',
+            resetVisible: !!reset && !reset.hidden,
+            resetTexto: reset ? reset.textContent.trim() : ''
         };
     });
-    chk('Super Pack se detecta como no representable con aviso y reiniciar',
-        noRep.detalle && !noRep.ready && noRep.avisoVisible && noRep.resetVisible,
+    chk('Super Pack se detecta como no representable con aviso y "Empezar de nuevo"',
+        noRep.detalle && !noRep.ready && noRep.avisoVisible && noRep.resetVisible
+        && /empezá de nuevo/i.test(noRep.avisoTexto) && /Empezar de nuevo/.test(noRep.resetTexto),
         JSON.stringify(noRep));
 
     await page.click('#mu-v2-reset');
@@ -262,7 +321,7 @@ function pendiente(causa) {
                 return { visible: !!aviso && !aviso.hidden, texto: aviso ? aviso.textContent : '' };
             });
             chk('variable sin formato muestra aviso y bloquea',
-                sinVariacion.visible && /Elegí el formato/.test(sinVariacion.texto),
+                sinVariacion.visible && /Primero elegí el formato Impresas\./.test(sinVariacion.texto),
                 JSON.stringify(sinVariacion));
 
             await page.evaluate(() => {
@@ -334,20 +393,54 @@ function pendiente(causa) {
         const el = document.querySelector('[data-mu-v2-preview-name]');
         return {
             texto: el ? el.textContent : '',
-            scripts: el ? el.querySelectorAll('script').length : -1
+            scripts: el ? el.querySelectorAll('script').length : -1,
+            dentroNombre: !!(el && el.closest('#mu-nombre-container'))
         };
     });
-    chk('preview respeta acentos y pinta <script> como texto',
-        /^Ñoño <script>/.test(preview.texto) && preview.texto.length <= 25 && preview.scripts === 0,
+    chk('preview respeta acentos, pinta <script> como texto y vive en el Paso 1',
+        /^Ñoño <script>/.test(preview.texto) && preview.texto.length <= 25
+        && preview.scripts === 0 && preview.dentroNombre,
         JSON.stringify(preview));
 
-    // 7. Viewport 390: sin scroll horizontal.
-    await page.setViewportSize({ width: 390, height: 844 });
-    await esperar(500);
-    const movil = await page.evaluate(() => ({
-        desborde: document.documentElement.scrollWidth - document.documentElement.clientWidth
-    }));
-    chk('390px sin scroll horizontal', movil.desborde <= 1, 'desborde=' + movil.desborde);
+    // 7. Viewport 390 y 360: sin scroll horizontal.
+    for (const ancho of [390, 360]) {
+        await page.setViewportSize({ width: ancho, height: 844 });
+        await esperar(500);
+        const movil = await page.evaluate(() => ({
+            desborde: document.documentElement.scrollWidth - document.documentElement.clientWidth
+        }));
+        chk(ancho + 'px sin scroll horizontal', movil.desborde <= 1, 'desborde=' + movil.desborde);
+    }
+
+    // 7b. Foco visible por teclado en v2.
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.evaluate(() => {
+        if (document.activeElement && typeof document.activeElement.blur === 'function') {
+            document.activeElement.blur();
+        }
+        window.scrollTo(0, 0);
+    });
+    let foco = null;
+    for (let i = 0; i < 90; i++) {
+        await page.keyboard.press('Tab');
+        foco = await page.evaluate(() => {
+            const el = document.activeElement;
+            if (!el || !el.closest) { return null; }
+            if (!(el.closest('#mu-v2-panel') || el.closest('#mu-nombre-container') || el.closest('#mu-v2-volver-wrap'))) {
+                return null;
+            }
+            const cs = window.getComputedStyle(el);
+            return {
+                tag: el.tagName,
+                texto: (el.textContent || el.getAttribute('aria-label') || '').trim().slice(0, 40),
+                outline: cs.outlineStyle,
+                ancho: cs.outlineWidth
+            };
+        });
+        if (foco) { break; }
+    }
+    chk('foco por teclado visible en controles v2',
+        !!foco && foco.outline !== 'none' && parseFloat(foco.ancho) >= 2, JSON.stringify(foco));
 
     // 8. Fallo del JS v2: v1 sigue visible/usable.
     const pageSinV2 = await browser.newPage({ viewport: { width: 1280, height: 900 } });
