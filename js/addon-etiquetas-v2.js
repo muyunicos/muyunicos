@@ -365,6 +365,39 @@
         return { ok: true, motivo: '', etapa: etapa, lineas: out };
     }
 
+    function necesitaResetV1(prevState, snapshot) {
+        if (prevState) {
+            if ((prevState.mode || 'personalizar') !== 'personalizar') { return true; }
+            if (Number(prevState.packQty) > 0) { return true; }
+            if (prevState.packRopa) {
+                for (var rk in prevState.packRopa) {
+                    if (Object.prototype.hasOwnProperty.call(prevState.packRopa, rk)
+                        && prevState.packRopa[rk] && Number(prevState.packRopa[rk].qty) > 0) {
+                        return true;
+                    }
+                }
+            }
+        }
+
+        var prevItems = (prevState && prevState.items) || {};
+        var nextItems = (snapshot && snapshot.items) || {};
+        for (var k in prevItems) {
+            if (!Object.prototype.hasOwnProperty.call(prevItems, k)) { continue; }
+            var prevItem = prevItems[k];
+            if (!prevItem || !(Number(prevItem.qty) > 0)) { continue; }
+            var nextItem = nextItems[k];
+            if (!nextItem || !(Number(nextItem.qty) > 0)) { return true; }
+
+            var prevExtras = prevItem.extras || {};
+            var nextExtras = nextItem.extras || {};
+            for (var ek in prevExtras) {
+                if (!Object.prototype.hasOwnProperty.call(prevExtras, ek)) { continue; }
+                if (!Object.prototype.hasOwnProperty.call(nextExtras, ek)) { return true; }
+            }
+        }
+        return false;
+    }
+
     var puro = {
         calcCost: calcCost,
         unidadesVisibles: unidadesVisibles,
@@ -377,7 +410,8 @@
         presetEtapaAEstado: presetEtapaAEstado,
         snapshotDesdeLineas: snapshotDesdeLineas,
         calcularTotales: calcularTotales,
-        mapearEstadoMu: mapearEstadoMu
+        mapearEstadoMu: mapearEstadoMu,
+        necesitaResetV1: necesitaResetV1
     };
 
     // ========================================================================
@@ -538,6 +572,10 @@
                     });
                     lab.appendChild(input);
                     lab.appendChild(crear('span', 'mu-v2-radio-label', etiquetaMaterial(def, matKey)));
+                    if (matKey === 'vinilo' && precioExtra('vinilo') > 0) {
+                        lab.appendChild(crear('span', 'mu-v2-price-badge',
+                            '+ ' + dinero(precioExtra('vinilo')) + '/u'));
+                    }
                     fs.appendChild(lab);
                 })(matClaves[i]);
             }
@@ -591,6 +629,7 @@
             ta.setAttribute('aria-label', 'Materias');
             var avisoMat = crear('p', 'mu-v2-option-help mu-v2-materias-aviso', textoCfg('materias_vacio', ''));
             avisoMat.setAttribute('data-mu-v2-materias-aviso', '1');
+            avisoMat.hidden = true;
             wrapTexto.appendChild(ta);
             wrapTexto.appendChild(crear('p', 'mu-v2-option-help', textoCfg('materias_ayuda', '')));
             wrapTexto.appendChild(avisoMat);
@@ -904,6 +943,7 @@
         modoDetalle = true;
 
         document.body.classList.remove('mu-v2-ready');
+        document.body.classList.add('mu-v2-detalle');
         restaurarCta();
 
         if (global.MU) {
@@ -923,8 +963,11 @@
 
     function aplicar() {
         if (!global.MU) { return; }
+        var prev = global.MU.state;
         var snap = snapshotDesdeLineas(state.etapa, state.lineas, cfg);
-        if (typeof global.MU.resetStateGlobal === 'function') { global.MU.resetStateGlobal(); }
+        if (typeof global.MU.resetStateGlobal === 'function' && necesitaResetV1(prev, snap)) {
+            global.MU.resetStateGlobal();
+        }
         if (typeof global.MU.restoreState === 'function') { global.MU.restoreState(snap); }
         if (typeof global.MU.calculate === 'function') { global.MU.calculate(); }
         sincronizarControlesV2();
@@ -1092,6 +1135,7 @@
 
     function entrarReady() {
         global.document.body.classList.add('mu-v2-ready');
+        global.document.body.classList.remove('mu-v2-detalle');
         aplicarCtaLabel();
     }
 
@@ -1099,7 +1143,12 @@
         global.document.body.classList.remove('mu-v2-ready');
         restaurarCta();
         if (totalEl) { totalEl.hidden = true; }
-        if (ocultarRetorno) { ocultarVolver(); }
+        if (ocultarRetorno) {
+            global.document.body.classList.remove('mu-v2-detalle');
+            ocultarVolver();
+        } else {
+            global.document.body.classList.add('mu-v2-detalle');
+        }
     }
 
     function mostrarAvisoSinVariacion() {
@@ -1115,6 +1164,14 @@
     }
 
     function resincronizarDesdeMu() {
+        var muState = global.MU && global.MU.state;
+        if (muState && (muState.mode || 'personalizar') !== 'personalizar') {
+            modoDetalle = true;
+            salirV2(false);
+            mostrarVolver();
+            mostrarNoRepresentable();
+            return false;
+        }
         if (!tieneItemsMu()) {
             if (!state.etapa || !cfg.etapas[state.etapa] || state.etapa === 'elegir') {
                 state.etapa = null;
@@ -1249,6 +1306,7 @@
     function entrarDetalle() {
         modoDetalle = true;
         document.body.classList.remove('mu-v2-ready');
+        document.body.classList.add('mu-v2-detalle');
         restaurarCta();
         if (totalEl) { totalEl.hidden = true; }
         if (global.MU && !global.MU.isBuilderActive && origToggleBuilder) {

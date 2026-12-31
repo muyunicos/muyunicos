@@ -17,6 +17,7 @@
 
 const fs = require('fs');
 const path = require('path');
+const { spawnSync } = require('node:child_process');
 
 const RAIZ = path.join(__dirname, '..');
 const lee = (rel) => fs.readFileSync(path.join(RAIZ, rel), 'utf8');
@@ -201,7 +202,7 @@ check('expone version', typeof api.version === 'string' && /^\d+\.\d+\.\d+$/.tes
 check('expone init', typeof api.init === 'function');
 ['unidadesVisibles', 'resumenCantidad', 'textoHint', 'ahorroLinea', 'previewNombre',
     'escaparHtml', 'patchSubmitJson', 'presetEtapaAEstado', 'snapshotDesdeLineas',
-    'calcularTotales', 'mapearEstadoMu'].forEach((fn) => {
+    'calcularTotales', 'mapearEstadoMu', 'necesitaResetV1'].forEach((fn) => {
     check('expone puro.' + fn, typeof puro[fn] === 'function');
 });
 
@@ -413,6 +414,71 @@ check('ítem desconocido no es representable',
 check('estado vacío vuelve al asistente sin etapa',
     puro.mapearEstadoMu({ mode: 'personalizar', items: {}, packQty: 0, packRopa: {} }, V2_CONFIG, 'jardin') .ok === true
     && puro.mapearEstadoMu({ mode: 'personalizar', items: {}, packQty: 0, packRopa: {} }, V2_CONFIG, 'jardin').etapa === null);
+check('Super Pack con packQty 0 no es representable',
+    puro.mapearEstadoMu({ mode: 'super_pack', items: {}, packQty: 0, packRopa: {} }, V2_CONFIG, 'jardin').ok === false);
+
+/* ==================== 6b. Reset condicional v1 ==================== */
+console.log('== Reset condicional v1 ==');
+
+const aEstadoV1 = (snapLike) => ({
+    mode: 'personalizar',
+    items: snapLike.items,
+    packQty: 0,
+    packRopa: {}
+});
+const prevVacio = { mode: 'personalizar', items: {}, packQty: 0, packRopa: {} };
+check('estado vacío -> no necesita reset', puro.necesitaResetV1(prevVacio, snapJardin) === false);
+check('preset inicial ya aplicado -> no necesita reset',
+    puro.necesitaResetV1(aEstadoV1(snapJardin), snapJardin) === false);
+
+const prevBaseJardin = aEstadoV1(snapJardin);
+const cambiosValores = Object.assign({}, estadoJardin, {
+    cuadernos: Object.assign({}, estadoJardin.cuadernos, {
+        qty: 3, material: 'papel', corte: false, materias: true, textoMaterias: 'Lengua'
+    })
+});
+check('cambio de qty/material/corte/materias/texto -> no necesita reset',
+    puro.necesitaResetV1(prevBaseJardin,
+        puro.snapshotDesdeLineas('jardin', cambiosValores, V2_CONFIG)) === false);
+
+const conLapices = puro.snapshotDesdeLineas('jardin', Object.assign({}, estadoJardin, {
+    lapices: Object.assign({}, estadoJardin.lapices, { activa: true, qty: 1 })
+}), V2_CONFIG);
+check('alta de ítem -> no necesita reset',
+    puro.necesitaResetV1(prevBaseJardin, conLapices) === false);
+
+const conCuadernosInactivo = puro.snapshotDesdeLineas('jardin', Object.assign({}, estadoJardin, {
+    cuadernos: Object.assign({}, estadoJardin.cuadernos, { activa: false, qty: 0 })
+}), V2_CONFIG);
+check('desactivar línea con ítem previo -> necesita reset',
+    puro.necesitaResetV1(prevBaseJardin, conCuadernosInactivo) === true);
+
+check('cambiar de etapa -> necesita reset',
+    puro.necesitaResetV1(prevBaseJardin, snapPrim) === true);
+
+check('previo super_pack con packQty 0 -> necesita reset',
+    puro.necesitaResetV1({ mode: 'super_pack', items: {}, packQty: 0, packRopa: {} }, snapJardin) === true);
+check('packQty > 0 -> necesita reset',
+    puro.necesitaResetV1({ mode: 'personalizar', items: {}, packQty: 1, packRopa: {} }, snapJardin) === true);
+check('packRopa con qty > 0 -> necesita reset',
+    puro.necesitaResetV1({
+        mode: 'personalizar', items: {}, packQty: 0, packRopa: { plancha_ropa_clara: { qty: 1 } }
+    }, snapJardin) === true);
+
+const prevConExtraAusente = {
+    mode: 'personalizar',
+    items: {
+        plancha_cuadernos: {
+            qty: 2,
+            extras: { corte: { active: true }, vinilo: { active: false }, materias: { active: false }, desconocido: { active: true } }
+        }
+    },
+    packQty: 0,
+    packRopa: {}
+};
+check('extra previo ausente en el snapshot nuevo -> necesita reset',
+    puro.necesitaResetV1(prevConExtraAusente,
+        puro.snapshotDesdeLineas('jardin', conMaterias, V2_CONFIG)) === true);
 
 /* ==================== 7. Submit JSON ==================== */
 console.log('== Submit JSON ==');
@@ -494,6 +560,27 @@ check('JS: Ver y ajustar / Volver al asistente / Reiniciar',
     /Ver y ajustar|ver_ajustar/.test(js) && /Volver al asistente|volver/.test(js) && /Reiniciar kit/.test(js));
 check('JS: no duplica precios (lee MU_Config)',
     /MU_Config/.test(jsSinCom) && /precioExtra/.test(jsSinCom));
+check('JS: reset condicional en aplicar con necesitaResetV1(prev, snap)',
+    /var prev = global\.MU\.state;/.test(jsSinCom)
+    && /necesitaResetV1\(prev, snap\)/.test(jsSinCom));
+check('JS: resincronizar trata cualquier modo no-personalizar como no representable',
+    /function resincronizarDesdeMu\(\)[\s\S]*?\(muState\.mode \|\| 'personalizar'\) !== 'personalizar'[\s\S]*?mostrarNoRepresentable\(\)[\s\S]*?return false;/.test(jsSinCom));
+check('JS: estados body ready/detalle',
+    /classList\.add\('mu-v2-ready'\)[\s\S]*?classList\.remove\('mu-v2-detalle'\)/.test(jsSinCom)
+    && /classList\.remove\('mu-v2-ready'\)[\s\S]*?classList\.add\('mu-v2-detalle'\)/.test(jsSinCom));
+check('JS: aviso de materias nace oculto', /avisoMat\.hidden = true;/.test(jsSinCom));
+check('JS: badge de vinilo lee precioExtra("vinilo")',
+    /matKey === 'vinilo'[\s\S]{0,220}precioExtra\('vinilo'\)/.test(jsSinCom));
+check('PHP: helper normaliza IDs y lo usan ids + handlers de ids',
+    /function mu_etiquetas_v2_normalizar_ids\( \$valor \)/.test(phpSinCom)
+    && /function mu_etiquetas_v2_ids\(\)[\s\S]*?return mu_etiquetas_v2_normalizar_ids\( get_option/.test(phpSinCom)
+    && /function mu_etiquetas_v2_on_ids_change[\s\S]*?mu_etiquetas_v2_normalizar_ids\( \$old_value \)[\s\S]*?mu_etiquetas_v2_normalizar_ids\( \$value \)/.test(phpSinCom)
+    && /function mu_etiquetas_v2_on_ids_change_add[\s\S]*?mu_etiquetas_v2_normalizar_ids\( \$value \)/.test(phpSinCom));
+check('PHP: hooks delete_option purgan todo',
+    /delete_option_mu_etiquetas_v2_modo/.test(phpSinCom)
+    && /delete_option_mu_etiquetas_v2_ids/.test(phpSinCom)
+    && /mu_etiquetas_v2_on_option_delete/.test(phpSinCom)
+    && /mu_etiquetas_v2_purge_para_ids\( \[\], true \)/.test(phpSinCom));
 
 check('CSS: v2 nace oculta y solo body.mu-v2-ready la muestra',
     /\.mu-v2 \{ display: none; \}/.test(cssSinCom)
@@ -506,11 +593,93 @@ check('CSS: botones >=44px y foco visible',
     /width: 44px;[\s\S]*height: 44px;/.test(cssSinCom)
     && /focus-visible/.test(cssSinCom)
     && /min-height: 44px/.test(cssSinCom));
-check('CSS: hidden vence a los display de botones/total', /\.mu-v2 \[hidden\],\s*\n?\.mu-v2-volver-wrap \[hidden\] \{ display: none !important; \}/.test(cssSinCom));
+check('CSS: hidden vence a los display de botones/total',
+    /\.mu-v2 \[hidden\],\s*\nbody\.mu-v2-detalle \.mu-v2-volver-wrap \[hidden\] \{ display: none !important; \}/.test(cssSinCom));
 check('CSS: reduced motion', /prefers-reduced-motion/.test(cssSinCom));
 check('CSS: una columna en móvil', /grid-template-columns: 1fr/.test(cssSinCom));
 check('CSS: scopeado bajo .mu-v2 / body.mu-v2-ready (sin selectores v1 sueltos)',
     /\.mu-v2/.test(cssSinCom) && !/^\s*#mu-builder-container\s*\{/m.test(cssSinCom));
+
+const reglasCss = [];
+const reRegla = /([^{}]+)\{([^{}]*)\}/g;
+let mr;
+while ((mr = reRegla.exec(cssSinCom))) {
+    const sel = mr[1].trim();
+    if (!sel || sel.charAt(0) === '@') { continue; }
+    reglasCss.push({ sel, decl: mr[2], partes: sel.split(',').map((s) => s.trim()) });
+}
+const fontPequenos = [];
+reglasCss.forEach((r) => {
+    const fm = r.decl.match(/font-size:\s*(\d+(?:\.\d+)?)px/);
+    if (!fm) { return; }
+    if (Number(fm[1]) < 16 && r.partes.some((p) => p.indexOf('.mu-v2') !== -1)) {
+        fontPequenos.push(r.sel + '=' + fm[1] + 'px');
+    }
+});
+check('CSS: todo font-size de v2/volver >= 16px',
+    fontPequenos.length === 0, fontPequenos.join('; '));
+
+const selectoresSueltos = [];
+reglasCss.forEach((r) => {
+    r.partes.forEach((p) => {
+        if (/\.mu-v2-(volver-wrap|btn-volver|btn-reset|volver-aviso)\b/.test(p)
+            && !/^body\.mu-v2-detalle\s+/.test(p)) {
+            selectoresSueltos.push(p);
+        }
+    });
+});
+check('CSS: selectores del retorno scopeados bajo body.mu-v2-detalle',
+    selectoresSueltos.length === 0, selectoresSueltos.join('; '));
+check('CSS: hidden y foco incluyen el scope detalle',
+    /body\.mu-v2-detalle \.mu-v2-volver-wrap \[hidden\]/.test(cssSinCom)
+    && /body\.mu-v2-detalle \.mu-v2-volver-wrap :focus-visible/.test(cssSinCom));
+
+/* ==================== 10. Config PHP vs fixture ==================== */
+console.log('== Config PHP vs fixture ==');
+const harnessPhp = path.join(RAIZ, 'tests/etiquetas-v2-config.php');
+const phpRun = spawnSync('php', [harnessPhp], { encoding: 'utf8' });
+if (phpRun.error && phpRun.error.code === 'ENOENT') {
+    console.log('  SKIP config PHP: php no esta disponible en PATH');
+} else {
+    check('harness PHP corre sin error', phpRun.status === 0, String(phpRun.stderr || '').slice(0, 200));
+    let cfgPhp = null;
+    try { cfgPhp = JSON.parse(phpRun.stdout || ''); } catch (e) { cfgPhp = null; }
+    check('harness PHP devuelve JSON valido',
+        !!cfgPhp && typeof cfgPhp === 'object', String(phpRun.stdout || '').slice(0, 120));
+    if (cfgPhp) {
+        const lineasPhp = cfgPhp.lineas || {};
+        const lineasOk = Object.keys(V2_CONFIG.lineas).every((id) => {
+            const f = V2_CONFIG.lineas[id];
+            const p = lineasPhp[id];
+            return !!p
+                && p.item === f.item
+                && p.unidades === f.unidades
+                && p.material_default === f.material_default
+                && !!p.corte === !!f.corte
+                && !!p.materias === !!f.materias;
+        });
+        check('config PHP lineas[].item/unidades/material_default/corte/materias = fixture', lineasOk);
+
+        const etapasPhp = cfgPhp.etapas || {};
+        const etapasOk = Object.keys(V2_CONFIG.etapas).every((slug) => {
+            const fPreset = V2_CONFIG.etapas[slug].lineas || {};
+            const pPreset = (etapasPhp[slug] && etapasPhp[slug].lineas) || {};
+            if (Object.keys(fPreset).sort().join(',') !== Object.keys(pPreset).sort().join(',')) {
+                return false;
+            }
+            return Object.keys(fPreset).every((id) => {
+                const f = fPreset[id];
+                const p = pPreset[id] || {};
+                return !!p.activa === !!f.activa
+                    && Number(p.qty) === Number(f.qty)
+                    && Number(p.min) === Number(f.min)
+                    && p.material === f.material
+                    && JSON.stringify(p.hint) === JSON.stringify(f.hint);
+            });
+        });
+        check('config PHP etapas[slug].lineas[id] activa/qty/min/material/hint = fixture', etapasOk);
+    }
+}
 
 /* ==================== Resultado ==================== */
 console.log('');

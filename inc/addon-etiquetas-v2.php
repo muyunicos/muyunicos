@@ -311,16 +311,21 @@ if ( ! function_exists( 'mu_etiquetas_v2_modo' ) ) {
     }
 }
 
-if ( ! function_exists( 'mu_etiquetas_v2_ids' ) ) {
-    function mu_etiquetas_v2_ids() {
-        $ids = get_option( 'mu_etiquetas_v2_ids', [] );
-        if ( is_string( $ids ) ) {
-            $ids = explode( ',', $ids );
+if ( ! function_exists( 'mu_etiquetas_v2_normalizar_ids' ) ) {
+    function mu_etiquetas_v2_normalizar_ids( $valor ) {
+        if ( is_string( $valor ) ) {
+            $valor = explode( ',', $valor );
         }
-        if ( ! is_array( $ids ) ) {
+        if ( ! is_array( $valor ) ) {
             return [];
         }
-        return array_values( array_unique( array_filter( array_map( 'absint', $ids ) ) ) );
+        return array_values( array_unique( array_filter( array_map( 'absint', $valor ) ) ) );
+    }
+}
+
+if ( ! function_exists( 'mu_etiquetas_v2_ids' ) ) {
+    function mu_etiquetas_v2_ids() {
+        return mu_etiquetas_v2_normalizar_ids( get_option( 'mu_etiquetas_v2_ids', [] ) );
     }
 }
 
@@ -377,7 +382,7 @@ if ( ! function_exists( 'mu_etiquetas_v2_purge_para_ids' ) ) {
             return;
         }
 
-        $ids = array_values( array_unique( array_filter( array_map( 'absint', (array) $ids ) ) ) );
+        $ids = mu_etiquetas_v2_normalizar_ids( $ids );
         foreach ( $ids as $id ) {
             $url = function_exists( 'get_permalink' ) ? get_permalink( $id ) : '';
             if ( $url ) {
@@ -408,8 +413,8 @@ if ( ! function_exists( 'mu_etiquetas_v2_on_ids_change' ) ) {
             return;
         }
 
-        $old = is_array( $old_value ) ? $old_value : [];
-        $new = is_array( $value ) ? $value : [];
+        $old = mu_etiquetas_v2_normalizar_ids( $old_value );
+        $new = mu_etiquetas_v2_normalizar_ids( $value );
         mu_etiquetas_v2_purge_para_ids( array_merge( $old, $new ), false );
     }
 }
@@ -422,7 +427,13 @@ if ( ! function_exists( 'mu_etiquetas_v2_on_modo_change_add' ) ) {
 
 if ( ! function_exists( 'mu_etiquetas_v2_on_ids_change_add' ) ) {
     function mu_etiquetas_v2_on_ids_change_add( $option, $value ) {
-        mu_etiquetas_v2_on_ids_change( [], $value );
+        mu_etiquetas_v2_on_ids_change( [], mu_etiquetas_v2_normalizar_ids( $value ) );
+    }
+}
+
+if ( ! function_exists( 'mu_etiquetas_v2_on_option_delete' ) ) {
+    function mu_etiquetas_v2_on_option_delete() {
+        mu_etiquetas_v2_purge_para_ids( [], true );
     }
 }
 
@@ -430,6 +441,8 @@ add_action( 'update_option_mu_etiquetas_v2_modo', 'mu_etiquetas_v2_on_modo_chang
 add_action( 'add_option_mu_etiquetas_v2_modo', 'mu_etiquetas_v2_on_modo_change_add', 10, 2 );
 add_action( 'update_option_mu_etiquetas_v2_ids', 'mu_etiquetas_v2_on_ids_change', 10, 2 );
 add_action( 'add_option_mu_etiquetas_v2_ids', 'mu_etiquetas_v2_on_ids_change_add', 10, 2 );
+add_action( 'delete_option_mu_etiquetas_v2_modo', 'mu_etiquetas_v2_on_option_delete' );
+add_action( 'delete_option_mu_etiquetas_v2_ids', 'mu_etiquetas_v2_on_option_delete' );
 
 // ============================================================================
 // 4. RENDER DEL PANEL (prioridad 12)
