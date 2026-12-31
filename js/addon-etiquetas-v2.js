@@ -1443,6 +1443,12 @@
         global.MU.__muV2Wrapped = true;
     }
 
+    function sincronizarDiferido() {
+        global.setTimeout(function () {
+            if (inicializado) { sincronizar(); }
+        }, 0);
+    }
+
     function bindVariationEvents() {
         var jq = global.jQuery;
         var form = global.document.querySelector('form.variations_form');
@@ -1450,11 +1456,11 @@
         if (jq) {
             jq(form).on('found_variation', function () {
                 variacionValida = true;
-                if (inicializado) { sincronizar(); }
+                sincronizarDiferido();
             });
             jq(form).on('hide_variation', function () {
                 variacionValida = false;
-                if (inicializado) { sincronizar(); }
+                sincronizarDiferido();
             });
         }
     }

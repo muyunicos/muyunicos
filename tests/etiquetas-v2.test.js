@@ -550,6 +550,10 @@ check('JS: adapters resetStateGlobal -> restoreState -> calculate',
     /resetStateGlobal/.test(jsSinCom) && /restoreState/.test(jsSinCom) && /calculate/.test(jsSinCom));
 check('JS: escucha found_variation/hide_variation',
     /found_variation/.test(jsSinCom) && /hide_variation/.test(jsSinCom));
+check('JS: variaciones resincronizan diferido (Woo actualiza variation_id después del evento)',
+    /function sincronizarDiferido/.test(jsSinCom)
+    && /found_variation[\s\S]{0,120}sincronizarDiferido\(\)/.test(jsSinCom)
+    && /hide_variation[\s\S]{0,120}sincronizarDiferido\(\)/.test(jsSinCom));
 check('JS: envuelve MU.toggleBuilder sin reemplazar lógica v1',
     /origToggleBuilder/.test(jsSinCom) && /__muV2Wrapped/.test(jsSinCom));
 check('JS: patch de submit sobre mu_data_input',

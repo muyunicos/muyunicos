@@ -282,6 +282,41 @@ function pendiente(causa) {
                 if (sel) { sel.value = 'impresas'; sel.dispatchEvent(new Event('change', { bubbles: true })); }
             });
             await esperar(1200);
+            const impresas = await page.evaluate(() => {
+                const b = document.body;
+                const p = document.getElementById('mu-v2-panel');
+                return { ready: b.classList.contains('mu-v2-ready'), panelVisible: !!p && p.offsetParent !== null };
+            });
+            chk('formato impresas vuelve a mostrar v2',
+                impresas.ready && impresas.panelVisible, JSON.stringify(impresas));
+
+            await page.click('[data-etapa="jardin"]');
+            await esperar(400);
+            await page.click('[data-linea="cuadernos"] [data-mu-v2-mas]');
+            await esperar(350);
+            const antesAlt = await page.evaluate(() => ({
+                etapa: window.MUV2 && window.MUV2.state.etapa,
+                qty: window.MUV2 && window.MUV2.state.lineas.cuadernos ? window.MUV2.state.lineas.cuadernos.qty : null
+            }));
+            await page.evaluate(() => {
+                const sel = document.getElementById('pa_formato');
+                if (sel) { sel.value = 'digitales'; sel.dispatchEvent(new Event('change', { bubbles: true })); }
+            });
+            await esperar(900);
+            await page.evaluate(() => {
+                const sel = document.getElementById('pa_formato');
+                if (sel) { sel.value = 'impresas'; sel.dispatchEvent(new Event('change', { bubbles: true })); }
+            });
+            await esperar(1500);
+            const despuesAlt = await page.evaluate(() => ({
+                ready: document.body.classList.contains('mu-v2-ready'),
+                etapa: window.MUV2 && window.MUV2.state.etapa,
+                qty: window.MUV2 && window.MUV2.state.lineas.cuadernos ? window.MUV2.state.lineas.cuadernos.qty : null
+            }));
+            chk('alternar digitales -> impresas preserva etapa y cantidad',
+                antesAlt.etapa === 'jardin' && antesAlt.qty === 2
+                && despuesAlt.ready && despuesAlt.etapa === 'jardin' && despuesAlt.qty === 2,
+                JSON.stringify({ antesAlt, despuesAlt }));
         }
     } else {
         console.log('  info  ficha simple: no hay variaciones para probar');
@@ -303,7 +338,7 @@ function pendiente(causa) {
         };
     });
     chk('preview respeta acentos y pinta <script> como texto',
-        /Ñoño <script>alert\(1\)<\/script>/.test(preview.texto) && preview.scripts === 0,
+        /^Ñoño <script>/.test(preview.texto) && preview.texto.length <= 25 && preview.scripts === 0,
         JSON.stringify(preview));
 
     // 7. Viewport 390: sin scroll horizontal.
@@ -328,17 +363,32 @@ function pendiente(causa) {
             const b = document.body;
             const p = document.getElementById('mu-v2-panel');
             const v1 = document.getElementById('mu-builder-container');
-            const btn = document.querySelector('form.cart .single_add_to_cart_button');
+            const data = document.getElementById('mu_data_input');
             return {
                 ready: b.classList.contains('mu-v2-ready'),
                 panelVisible: !!p && p.offsetParent !== null,
                 v1Visible: !!v1 && v1.offsetParent !== null,
-                cta: !!btn && !btn.disabled
+                dataEnabled: !!data && !data.disabled
             };
         });
-        chk('si falla JS v2, v1 sigue visible y comprable',
-            !fallback.ready && !fallback.panelVisible && fallback.v1Visible,
+        chk('si falla JS v2, v1 sigue visible y operativa',
+            !fallback.ready && !fallback.panelVisible && fallback.v1Visible && fallback.dataEnabled,
             JSON.stringify(fallback));
+        await pageSinV2.evaluate(() => {
+            const btns = document.querySelectorAll('#row-plancha_cuadernos .mu-qty-btn');
+            if (btns.length > 1) { btns[1].click(); }
+        });
+        await esperar(500);
+        const compra = await pageSinV2.evaluate(() => {
+            const btn = document.querySelector('form.cart .single_add_to_cart_button');
+            const data = document.getElementById('mu_data_input');
+            return {
+                cta: !!btn && !btn.disabled && !btn.classList.contains('disabled'),
+                data: !!data && !data.disabled && data.value.length > 10
+            };
+        });
+        chk('si falla JS v2, v1 permite seleccionar y comprar',
+            compra.cta && compra.data, JSON.stringify(compra));
     }
     await pageSinV2.close();
 
