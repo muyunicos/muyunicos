@@ -29,6 +29,7 @@ const func = lee('functions.php');
 const ui = lee('js/global-ui.js');
 const baseCss = lee('css/components/global-ui.css');
 const shop = lee('css/shop.css');
+const contrato = lee('specs/019-galeria-compartida/contracts/coleccion.md');
 
 // Codigo SIN comentarios: las reglas de "prohibido" se evaluan sobre el codigo real
 // (los docblocks explican las reglas y no deben hacer fallar la puerta).
@@ -775,6 +776,22 @@ check('el tema cotizador clampa la descripcion a 3 lineas',
         .test(temasCodigo.replace(/\s+/g, ' '))
     && /\[data-mu-tema="cotizador"\] \.mu-gal-item-desc \{[^}]*white-space: normal/
         .test(temasCodigo.replace(/\s+/g, ' ')));
+
+/* --- Imagen por defecto y placeholder (contrato C12) --- */
+check('imagenPorDefecto se documenta en el contrato y en el codigo',
+    /imagenPorDefecto/.test(contrato) && /imagenPorDefecto/.test(js));
+check('la celda resuelve thumb || url || imagenPorDefecto',
+    /item\.thumb \|\| item\.url \|\| porDefecto/.test(jsCodigo)
+    && /o\.imagenPorDefecto/.test(jsCodigo));
+check('si la imagen falla cae UNA vez al default y luego al placeholder',
+    /addEventListener\('error', function \(\)/.test(jsCodigo)
+    && /img\.setAttribute\('src', porDefecto\)/.test(jsCodigo)
+    && /mu-gal-item--sin-imagen/.test(jsCodigo)
+    && /removeChild\(img\)/.test(jsCodigo));
+check('el placeholder sin imagen tiene fondo neutro, leyenda y oculta el img',
+    /\.mu-gal-item--sin-imagen \.mu-gal-item-abrir\s*\{[^}]*background:/.test(cssCodigo)
+    && /\.mu-gal-item--sin-imagen \.mu-gal-item-abrir::after\s*\{[^}]*content:\s*"Sin imagen"/.test(cssCodigo)
+    && /\.mu-gal-item--sin-imagen \.mu-gal-item-abrir img\s*\{[^}]*display:\s*none/.test(cssCodigo));
 
 /* ==================== Resultado ==================== */
 console.log('');

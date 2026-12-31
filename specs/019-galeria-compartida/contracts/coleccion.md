@@ -196,6 +196,7 @@ MU.coleccion(el, {
   preset: 'mini',               // 'mini' | 'tarjeta' | 'producto' | 'opcion'
   slots: null,                  // pisa el preset: {precio:false} o lista de nombres
   activo: -1,
+  imagenPorDefecto: '',         // respaldo si el item no trae imagen o la suya falla (C12)
 
   // filtros (C10): recortan los items ANTES de la aritmetica de celdas
   filtros: null,                // null | 'etiqueta' | 'estado' | ['etiqueta','estado']
@@ -437,3 +438,18 @@ Reglas:
 
 Puerta: `tests/galeria.test.js` (CSS + JS) y, en navegador real, `tests/visor.browser.js`
 (la mini conserva su alto en 4 escenarios x 4 viewports + un contenedor corto en el ambito 1).
+
+## C12 — Imagen por defecto y celda sin imagen (`imagenPorDefecto`)
+
+Los pedidos del historial y los ítems sin foto no deben dejar la celda vacía ni un `<img>`
+roto visible. `MU.coleccion` acepta `imagenPorDefecto` (URL o ruta ya resuelta):
+
+1. El `src` de la imagen es `item.thumb || item.url || imagenPorDefecto` (en ese orden).
+2. Si el `src` del item falla (`error`), se intenta **una sola vez** con `imagenPorDefecto`
+   (sin loop si el default también falla).
+3. Si no hay imagen ni default, o ambos fallan, la celda agrega `.mu-gal-item--sin-imagen`,
+   quita el `<img>` y muestra el placeholder neutro (fondo claro + leyenda "Sin imagen")
+   definido en `css/components/galeria.css`. Compatible con el tema `cotizador`.
+4. La celda conserva su alto y su click (`onAbrir`) en todos los casos.
+
+Puerta: `tests/galeria.test.js` (JS y CSS).

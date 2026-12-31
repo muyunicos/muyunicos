@@ -848,6 +848,50 @@ async function ir(page, hash) {
     chk('"Todos" restaura la lista completa',
         vuelta.celdas === todos.celdas, 'todos=' + todos.celdas + ' vuelta=' + vuelta.celdas);
 
+    /* --- imagenPorDefecto y celda sin imagen (contrato C12) --- */
+    const imagen = await page.evaluate(() => {
+        const svg = 'data:image/svg+xml;utf8,' + encodeURIComponent(
+            '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><rect width="10" height="10" fill="#00ff00"/></svg>'
+        );
+        const host = document.createElement('div');
+        host.style.cssText = 'width:600px;height:200px;';
+        host.setAttribute('data-mu-tema', 'cotizador');
+        document.body.appendChild(host);
+        window.MU.coleccion(host, {
+            items: [{ etiqueta: 'vacio' }, { url: 'rota.png', etiqueta: 'rota' }],
+            preset: 'mini', navegable: true, pie: false, tope: 0,
+            tamano: { ancho: 80, alto: 80 }, imagenPorDefecto: svg,
+            onAbrir: function () {}
+        });
+        const cajas = host.querySelectorAll('.mu-gal-item');
+        const imgVacia = cajas[0] ? cajas[0].querySelector('img') : null;
+        const imgRota = cajas[1] ? cajas[1].querySelector('img') : null;
+        const antes = imgVacia ? imgVacia.getAttribute('src') : '';
+        if (imgRota) { imgRota.dispatchEvent(new Event('error')); }
+        const srcRota = imgRota ? imgRota.getAttribute('src') : '';
+        const sinClaseRota = !!cajas[1] && cajas[1].className.indexOf('mu-gal-item--sin-imagen') === -1;
+        host.remove();
+
+        const host2 = document.createElement('div');
+        host2.style.cssText = 'width:600px;height:200px;';
+        document.body.appendChild(host2);
+        window.MU.coleccion(host2, {
+            items: [{ etiqueta: 'sin' }], preset: 'mini', navegable: true, pie: false, tope: 0,
+            onAbrir: function () {}
+        });
+        const caja2 = host2.querySelector('.mu-gal-item');
+        const placeholder = !!caja2
+            && caja2.className.indexOf('mu-gal-item--sin-imagen') !== -1
+            && !caja2.querySelector('img');
+        host2.remove();
+        return { antes: antes === svg, srcRota: srcRota === svg, sinClaseRota, placeholder };
+    });
+    chk('la celda vacia usa imagenPorDefecto', imagen.antes, JSON.stringify(imagen));
+    chk('una imagen rota cae UNA vez al default sin marcar placeholder',
+        imagen.srcRota && imagen.sinClaseRota, JSON.stringify(imagen));
+    chk('sin imagen ni default queda el placeholder sin <img>',
+        imagen.placeholder, JSON.stringify(imagen));
+
     /* ---------------- 12. sin errores de JS ---------------- */
     chk('sin errores de JS en la pagina', errores.length === 0, errores.join(' | '));
 

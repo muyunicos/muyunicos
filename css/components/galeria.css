@@ -1118,8 +1118,28 @@ body.is-scroll-locked { overflow: hidden; }
     width: 100%;
     height: 100%;
     object-fit: cover;
-    border: 0;
-    box-shadow: none;
+    transition: transform 0.35s ease;
+}
+
+/* Celda sin imagen (item vacio y sin `imagenPorDefecto`, o ambas fallaron):
+   fondo neutro + leyenda; nunca queda un <img> roto visible. */
+.mu-gal-item--sin-imagen .mu-gal-item-abrir {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #f1f5f9;
+}
+
+.mu-gal-item--sin-imagen .mu-gal-item-abrir img {
+    display: none;
+}
+
+.mu-gal-item--sin-imagen .mu-gal-item-abrir::after {
+    content: "Sin imagen";
+    color: #94a3b8;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.02em;
 }
 
 .mu-gal-item-abrir:focus-visible { outline: 3px solid var(--primario); outline-offset: -3px; }

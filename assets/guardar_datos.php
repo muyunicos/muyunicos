@@ -354,6 +354,12 @@ function mu_sticker_save_config($raw, $targetFile) {
             $clean['tiraNombre'] = mb_substr($tira, 0, 60);
         }
     }
+    if (isset($data['galleryDefaultImage']) && is_string($data['galleryDefaultImage'])) {
+        $galeria_default = trim($data['galleryDefaultImage']);
+        if ($galeria_default !== '') {
+            $clean['galleryDefaultImage'] = mb_substr($galeria_default, 0, 500);
+        }
+    }
 
     $json = json_encode($clean, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
     if ($json === false) {

@@ -1732,8 +1732,32 @@
         var img = crear(doc, 'img');
         img.setAttribute('loading', 'lazy');
         img.setAttribute('alt', '');
-        img.setAttribute('src', String(item.thumb || item.url || ''));
-        abrir.appendChild(img);
+        var porDefecto = String(o.imagenPorDefecto || '').trim();
+        var src = String(item.thumb || item.url || porDefecto).trim();
+        var yaPorDefecto = !String(item.thumb || item.url || '').trim() && porDefecto !== '';
+        function marcarSinImagen() {
+            if (caja.className.indexOf('mu-gal-item--sin-imagen') === -1) {
+                caja.className += ' mu-gal-item--sin-imagen';
+            }
+            if (img.parentNode) { img.parentNode.removeChild(img); }
+        }
+        if (src) {
+            img.setAttribute('src', src);
+            img.addEventListener('error', function () {
+                // Una sola caida al default (sin loop si el default tambien falla);
+                // despues queda el placeholder neutro de la celda.
+                if (!yaPorDefecto && porDefecto && src !== porDefecto) {
+                    yaPorDefecto = true;
+                    src = porDefecto;
+                    img.setAttribute('src', porDefecto);
+                    return;
+                }
+                marcarSinImagen();
+            });
+            abrir.appendChild(img);
+        } else {
+            marcarSinImagen();
+        }
         abrir.addEventListener('click', function () {
             if (typeof o.onAbrir === 'function') { o.onAbrir(i, item); }
         });
@@ -1955,6 +1979,11 @@
     /**
      * Galeria embebida (ambito 1). Contrato `coleccion.md`.
      * La vista arranca FIJA (lo que cabe) y el chip SUMA tandas; `navega` es derivado.
+     *
+     * Opciones de imagen: `items[].thumb`/`items[].url` mandan. Si el item no trae
+     * imagen, o la suya falla al cargar, la celda usa `opciones.imagenPorDefecto`
+     * (una sola vez, sin loops). Sin default ni imagen queda `.mu-gal-item--sin-imagen`
+     * con fondo neutro y leyenda (sin `<img>` roto visible).
      *
      * @returns {{visiblesItems:number, huecos:number, chip:number, modo:string,
      *            navega:boolean, desliza:boolean, scrollY:boolean, revelados:number,
