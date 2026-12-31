@@ -434,6 +434,34 @@
         return false;
     }
 
+    function paso1Valido(nombre) {
+        var v = (nombre === null || nombre === undefined) ? '' : String(nombre);
+        return v.replace(/^\s+|\s+$/g, '').length >= 2;
+    }
+
+    function paso2Valido(etapa, env) {
+        if (!etapa || typeof etapa !== 'string') { return false; }
+        if (env) {
+            if (env.aplicable === false) { return false; }
+            if (env.digital) { return false; }
+            if (env.sinVariacion) { return false; }
+            if (env.impresas === false) { return false; }
+        }
+        return true;
+    }
+
+    function paso3Valido(etapa, lineas) {
+        if (!etapa) { return false; }
+        if (etapa === 'elegir') { return true; }
+        if (!lineas || typeof lineas !== 'object') { return false; }
+        for (var id in lineas) {
+            if (!Object.prototype.hasOwnProperty.call(lineas, id)) { continue; }
+            var st = lineas[id];
+            if (st && st.activa && aEntero(st.qty, 0) > 0) { return true; }
+        }
+        return false;
+    }
+
     var puro = {
         calcCost: calcCost,
         unidadesVisibles: unidadesVisibles,
@@ -450,19 +478,23 @@
         snapshotDesdeLineas: snapshotDesdeLineas,
         calcularTotales: calcularTotales,
         mapearEstadoMu: mapearEstadoMu,
-        necesitaResetV1: necesitaResetV1
+        necesitaResetV1: necesitaResetV1,
+        paso1Valido: paso1Valido,
+        paso2Valido: paso2Valido,
+        paso3Valido: paso3Valido
     };
 
     // ========================================================================
     // 2. ESTADO Y REFERENCIAS DOM
     // ========================================================================
 
-    var state = { etapa: null, lineas: {} };
+    var state = { paso: 1, etapa: null, lineas: {} };
     var inicializado = false;
     var modoDetalle = false;
     var necesitaResync = true;
     var variacionValida = null;
     var nombreV2Listo = false;
+    var timerSinVar = null;
 
     var cfg = null;
     var muCfg = null;
@@ -476,6 +508,10 @@
     var ahorroEl = null;
     var verBtn = null;
     var previewNameEl = null;
+    var stepsEl = null;
+    var paso1Next = null;
+    var paso2Next = null;
+    var packDetalleEl = null;
     var origToggleBuilder = null;
     var origTransformName = null;
 
@@ -536,6 +572,100 @@
             if (st && st.activa && st.qty > 0) { n++; }
         }
         return n;
+    }
+
+    function nombreActual() {
+        var input = byId('nombre_personalizado');
+        return input ? String(input.value || '') : '';
+    }
+
+    function clasesPaso(paso) {
+        if (!global.document || !global.document.body) { return; }
+        var b = global.document.body;
+        b.classList.remove('mu-v2-paso-1');
+        b.classList.remove('mu-v2-paso-2');
+        b.classList.remove('mu-v2-paso-3');
+        var p = (paso === 2 || paso === 3) ? paso : 1;
+        b.classList.add('mu-v2-paso-' + p);
+    }
+
+    function actualizarPackDetalle() {
+        if (!packDetalleEl) { return; }
+        vaciar(packDetalleEl);
+        var et = (state.etapa && cfg && cfg.etapas && cfg.etapas[state.etapa]) ? cfg.etapas[state.etapa] : null;
+        if (!et) {
+            packDetalleEl.appendChild(crear('p', 'mu-v2-pack-detalle-vacio', textoCfg('sin_etapa', 'Elegí un pack para ver el detalle.')));
+            return;
+        }
+        var copy = et.card_copy || (state.etapa === 'elegir' ? textoCfg('elegir_copy', '') : '');
+        if (copy) { packDetalleEl.appendChild(crear('p', 'mu-v2-pack-copy', copy)); }
+        if (et.sugerencia) { packDetalleEl.appendChild(crear('p', 'mu-v2-pack-sugerencia', et.sugerencia)); }
+    }
+
+    function actualizarEstadoPasos() {
+        if (!global.document) { return; }
+        var env = estadoEntorno();
+        var v1 = paso1Valido(nombreActual());
+        var v2 = paso2Valido(state.etapa, env);
+        var actual = modoDetalle ? 3 : ((state.paso === 2 || state.paso === 3) ? state.paso : 1);
+        var btns = global.document.querySelectorAll('.mu-v2-steps [data-paso]');
+        for (var i = 0; i < btns.length; i++) {
+            var btn = btns[i];
+            var n = aEntero(btn.getAttribute('data-paso'), 0);
+            if (n < 1 || n > 3) { continue; }
+            var activo = n === actual;
+            var habilitado = activo ? true : (n === 1 ? true : (n === 2 ? v1 : (v1 && v2)));
+            btn.disabled = !habilitado;
+            if (habilitado) { btn.removeAttribute('aria-disabled'); }
+            else { btn.setAttribute('aria-disabled', 'true'); }
+            btn.classList.toggle('is-active', activo);
+            btn.classList.toggle('is-done', !activo && n < actual && habilitado);
+            if (activo) { btn.setAttribute('aria-current', 'step'); }
+            else { btn.removeAttribute('aria-current'); }
+        }
+        if (paso1Next) { paso1Next.disabled = !v1; }
+        if (paso2Next) { paso2Next.disabled = !v2; }
+    }
+
+    function mostrarPaso() {
+        if (!global.document || !global.document.body) { return; }
+        var actual = modoDetalle ? 3 : ((state.paso === 2 || state.paso === 3) ? state.paso : 1);
+        clasesPaso(actual);
+        if (bodyEl) {
+            var tienePack = !!etapaActualConfig();
+            bodyEl.hidden = modoDetalle || actual !== 3 || !tienePack;
+        }
+        if (actual === 2 && !modoDetalle) { actualizarPackDetalle(); }
+        actualizarEstadoPasos();
+    }
+
+    function irAPaso(n) {
+        n = aEntero(n, 0);
+        if (n < 1 || n > 3 || modoDetalle) { return false; }
+        var env = estadoEntorno();
+        if (n === 2 && state.paso < 2 && !paso1Valido(nombreActual())) { return false; }
+        if (n === 3 && state.paso < 3) {
+            if (!paso1Valido(nombreActual())) { return false; }
+            if (!paso2Valido(state.etapa, env)) { return false; }
+        }
+        if (n === 3 && state.etapa === 'elegir') {
+            state.paso = 3;
+            mostrarPaso();
+            elegirYo();
+            return true;
+        }
+        state.paso = n;
+        if (n === 2) {
+            renderTodo();
+            refrescarTotal();
+        } else if (n === 3) {
+            renderTodo();
+            sincronizarControlesV2();
+            if (!tieneItemsMu() && lineasActivasCantidad() > 0) { aplicar(); }
+            refrescarTotal();
+        }
+        mostrarPaso();
+        return true;
     }
 
     // ========================================================================
@@ -688,7 +818,7 @@
                 if (!state.lineas[id]) { return; }
                 state.lineas[id].materias = chkMat.checked;
                 wrapTexto.hidden = !chkMat.checked;
-                if (chkMat.checked) { try { ta.focus(); } catch (e) {} }
+                if (chkMat.checked) { try { ta.focus({ preventScroll: true }); } catch (e) {} }
                 actualizarFilaTextos(id);
                 aplicar();
                 refrescarTotal();
@@ -821,7 +951,7 @@
                 var det = fila.querySelector('details.mu-v2-options');
                 if (det) { det.open = true; }
                 var ta = fila.querySelector('[data-mu-v2-texto-materias]');
-                if (ta) { try { ta.focus(); } catch (e) {} }
+                if (ta) { try { ta.focus({ preventScroll: true }); } catch (e) {} }
             }
         });
         var txt = crear('span', 'mu-v2-opcion-texto');
@@ -834,6 +964,16 @@
     }
 
     function renderTodo() {
+        var scrollX = (global && typeof global.scrollX === 'number') ? global.scrollX : 0;
+        var scrollY = (global && typeof global.scrollY === 'number') ? global.scrollY : 0;
+        pintarTodo();
+        if (typeof global.scrollTo === 'function'
+            && (global.scrollX !== scrollX || global.scrollY !== scrollY)) {
+            try { global.scrollTo(scrollX, scrollY); } catch (e) {}
+        }
+    }
+
+    function pintarTodo() {
         renderEtapas();
         if (!checksEl || !masEl || !bodyEl) { return; }
 
@@ -847,7 +987,7 @@
             return;
         }
 
-        bodyEl.hidden = false;
+        bodyEl.hidden = state.paso !== 3;
         var preset = etapaCfg.lineas || {};
         var activas = [];
         var opcionales = [];
@@ -977,9 +1117,31 @@
         refrescarTotal();
     }
 
-    function seleccionarEtapa(etapa) {
-        if (!cfg.etapas[etapa] || etapa === 'elegir') { return; }
-        if (state.etapa === etapa) { return; }
+    function seleccionarPack(etapa) {
+        if (!cfg.etapas[etapa]) { return; }
+        if (etapa === 'elegir') {
+            if (state.etapa === 'elegir') {
+                actualizarPackDetalle();
+                actualizarEstadoPasos();
+                return;
+            }
+            state.etapa = 'elegir';
+            state.lineas = {};
+            modoDetalle = false;
+            entrarReady();
+            renderTodo();
+            sincronizarControlesV2();
+            aplicar();
+            refrescarTotal();
+            actualizarPackDetalle();
+            actualizarEstadoPasos();
+            return;
+        }
+        if (state.etapa === etapa) {
+            actualizarPackDetalle();
+            actualizarEstadoPasos();
+            return;
+        }
         state.etapa = etapa;
         state.lineas = presetEtapaAEstado(etapa, cfg);
         modoDetalle = false;
@@ -988,16 +1150,25 @@
         sincronizarControlesV2();
         aplicar();
         refrescarTotal();
+        actualizarPackDetalle();
+        actualizarEstadoPasos();
+    }
+
+    function seleccionarEtapa(etapa) {
+        seleccionarPack(etapa);
     }
 
     function elegirYo() {
         state.etapa = null;
         state.lineas = {};
         modoDetalle = true;
+        state.paso = 3;
 
         document.body.classList.remove('mu-v2-ready');
         document.body.classList.add('mu-v2-detalle');
+        clasesPaso(3);
         restaurarCta();
+        ocultarVolver();
 
         if (global.MU) {
             if (!global.MU.isBuilderActive && origToggleBuilder) {
@@ -1007,7 +1178,7 @@
                 global.MU.setMode('personalizar');
             }
         }
-        mostrarVolver();
+        actualizarEstadoPasos();
     }
 
     // ========================================================================
@@ -1174,24 +1345,34 @@
     }
 
     function entrarReady() {
-        global.document.body.classList.add('mu-v2-ready');
-        global.document.body.classList.remove('mu-v2-detalle');
+        var b = global.document.body;
+        b.classList.add('mu-v2-ready');
+        b.classList.remove('mu-v2-detalle');
+        clasesPaso(state.paso);
         if (!nombreV2Listo) {
             nombreV2Listo = true;
             initNombreV2();
         }
+        moverAccionesPaso1();
         aplicarCtaLabel();
     }
 
     function salirV2(ocultarRetorno) {
-        global.document.body.classList.remove('mu-v2-ready');
+        var b = global.document.body;
+        b.classList.remove('mu-v2-ready');
         restaurarCta();
         if (totalEl) { totalEl.hidden = true; }
         if (ocultarRetorno) {
-            global.document.body.classList.remove('mu-v2-detalle');
+            b.classList.remove('mu-v2-detalle');
+            b.classList.remove('mu-v2-paso-1');
+            b.classList.remove('mu-v2-paso-2');
+            b.classList.remove('mu-v2-paso-3');
             ocultarVolver();
         } else {
-            global.document.body.classList.add('mu-v2-detalle');
+            b.classList.add('mu-v2-detalle');
+            state.paso = 3;
+            clasesPaso(3);
+            actualizarEstadoPasos();
         }
     }
 
@@ -1212,7 +1393,6 @@
         if (muState && (muState.mode || 'personalizar') !== 'personalizar') {
             modoDetalle = true;
             salirV2(false);
-            mostrarVolver();
             mostrarNoRepresentable();
             return false;
         }
@@ -1234,7 +1414,6 @@
         // Estado no representable (Super Pack / Elegir Cant.): mantener flujo v1.
         modoDetalle = true;
         salirV2(false);
-        mostrarVolver();
         mostrarNoRepresentable();
         return false;
     }
@@ -1244,6 +1423,10 @@
         var env = estadoEntorno();
         if (!env.aplicable || env.digital) {
             modoDetalle = false;
+            if (timerSinVar) {
+                global.clearTimeout(timerSinVar);
+                timerSinVar = null;
+            }
             salirV2(true);
             return;
         }
@@ -1255,11 +1438,27 @@
         entrarReady();
 
         if (env.sinVariacion) {
+            if (state.paso === 3 && !timerSinVar) {
+                timerSinVar = global.setTimeout(function () {
+                    timerSinVar = null;
+                    if (!inicializado || modoDetalle) { return; }
+                    var e2 = estadoEntorno();
+                    if (e2.aplicable && !e2.digital && e2.sinVariacion && state.paso === 3) {
+                        state.paso = 2;
+                        mostrarPaso();
+                    }
+                }, 250);
+            }
             mostrarAvisoSinVariacion();
             bloquearEtapas(true);
-            if (bodyEl) { bodyEl.hidden = true; }
             if (totalEl) { totalEl.hidden = true; }
+            mostrarPaso();
+            if (bodyEl) { bodyEl.hidden = true; }
             return;
+        }
+        if (timerSinVar) {
+            global.clearTimeout(timerSinVar);
+            timerSinVar = null;
         }
 
         limpiarAviso();
@@ -1281,6 +1480,7 @@
             renderTodo();
             refrescarTotal();
         }
+        mostrarPaso();
     }
 
     // ========================================================================
@@ -1293,12 +1493,6 @@
         wrap = crear('div', 'mu-v2-volver-wrap');
         wrap.id = 'mu-v2-volver-wrap';
         wrap.hidden = true;
-
-        var btn = crear('button', 'mu-v2-btn-volver', textoCfg('volver', 'Volver al paso a paso'));
-        btn.type = 'button';
-        btn.id = 'mu-v2-volver';
-        btn.addEventListener('click', volverAlAsistente);
-        wrap.appendChild(btn);
 
         var aviso = crear('p', 'mu-v2-volver-aviso', textoCfg('no_representable', ''));
         aviso.id = 'mu-v2-volver-aviso';
@@ -1321,23 +1515,14 @@
         return wrap;
     }
 
-    function mostrarVolver() {
-        var wrap = obtenerVolverWrap();
-        wrap.hidden = false;
-        var aviso = byId('mu-v2-volver-aviso');
-        var reset = byId('mu-v2-reset');
-        var btn = byId('mu-v2-volver');
-        if (aviso) { aviso.hidden = true; }
-        if (reset) { reset.hidden = true; }
-        if (btn) { btn.hidden = false; }
-    }
-
     function ocultarVolver() {
         var wrap = byId('mu-v2-volver-wrap');
         if (wrap) { wrap.hidden = true; }
     }
 
     function mostrarNoRepresentable() {
+        var wrap = obtenerVolverWrap();
+        wrap.hidden = false;
         var aviso = byId('mu-v2-volver-aviso');
         var reset = byId('mu-v2-reset');
         if (aviso) {
@@ -1349,21 +1534,26 @@
 
     function entrarDetalle() {
         modoDetalle = true;
-        document.body.classList.remove('mu-v2-ready');
-        document.body.classList.add('mu-v2-detalle');
+        state.paso = 3;
+        var b = global.document.body;
+        b.classList.remove('mu-v2-ready');
+        b.classList.add('mu-v2-detalle');
+        clasesPaso(3);
         restaurarCta();
         if (totalEl) { totalEl.hidden = true; }
+        ocultarVolver();
         if (global.MU && !global.MU.isBuilderActive && origToggleBuilder) {
             origToggleBuilder.call(global.MU, true);
         }
-        mostrarVolver();
+        actualizarEstadoPasos();
     }
 
-    function volverAlAsistente() {
+    function salirDetalleAPaso(destino) {
+        destino = destino === 1 ? 1 : 2;
         var mapped = mapearEstadoMu(global.MU && global.MU.state, cfg, state.etapa);
         if (!mapped.ok) {
             mostrarNoRepresentable();
-            return;
+            return false;
         }
         state.etapa = mapped.etapa || null;
         state.lineas = mapped.lineas || {};
@@ -1371,12 +1561,30 @@
         necesitaResync = false;
         ocultarVolver();
         if (global.MU && typeof global.MU.calculate === 'function') { global.MU.calculate(); }
-        sincronizar();
+        entrarReady();
+        state.paso = destino;
+        renderTodo();
+        sincronizarControlesV2();
+        refrescarTotal();
+        mostrarPaso();
+        if (stepsEl) {
+            var btn = stepsEl.querySelector('[data-paso="' + destino + '"]');
+            if (btn) {
+                try { btn.focus({ preventScroll: true }); }
+                catch (e) { try { btn.focus(); } catch (e2) {} }
+            }
+        }
+        return true;
+    }
+
+    function volverAlAsistente() {
+        return salirDetalleAPaso(2);
     }
 
     function reiniciarYVolver() {
         state.etapa = null;
         state.lineas = {};
+        state.paso = 1;
         modoDetalle = false;
         necesitaResync = false;
         if (global.MU) {
@@ -1390,6 +1598,14 @@
         bloquearEtapas(false);
         renderTodo();
         refrescarTotal();
+        mostrarPaso();
+        if (stepsEl) {
+            var btn = stepsEl.querySelector('[data-paso="1"]');
+            if (btn) {
+                try { btn.focus({ preventScroll: true }); }
+                catch (e) { try { btn.focus(); } catch (e2) {} }
+            }
+        }
     }
 
     // ========================================================================
@@ -1403,7 +1619,7 @@
 
         var header = container.querySelector('.mu-o-section-header');
         if (header) {
-            header.textContent = textoCfg('paso1_titulo', 'Paso 1 · Escribí el nombre');
+            header.textContent = textoCfg('paso1_titulo', 'Escribí el nombre');
         }
 
         var contenido = container.querySelector('.mu-o-section-content');
@@ -1425,7 +1641,8 @@
             if (h.tagName === 'DIV'
                 && h.id !== 'mu-nombre-error'
                 && !h.classList.contains('mu-case-controls')
-                && !h.classList.contains('mu-v2-preview-wrap')) {
+                && !h.classList.contains('mu-v2-preview-wrap')
+                && !h.classList.contains('mu-v2-paso1-acciones')) {
                 ayuda = h;
             }
         }
@@ -1444,6 +1661,7 @@
         var wrap = panel ? panel.querySelector('.mu-v2-preview-wrap') : null;
         if (!wrap) { wrap = global.document.querySelector('.mu-v2-preview-wrap'); }
         if (wrap) { contenido.appendChild(wrap); }
+        moverAccionesPaso1();
     }
 
     function initPreview() {
@@ -1472,7 +1690,7 @@
             origTransformName = global.muTransformName;
             global.muTransformName = function () {
                 var r = origTransformName.apply(this, arguments);
-                global.setTimeout(actualizar, 0);
+                global.setTimeout(function () { actualizar(); actualizarEstadoPasos(); }, 0);
                 return r;
             };
         }
@@ -1481,7 +1699,7 @@
             global.document.addEventListener('click', function (ev) {
                 var t = ev.target;
                 if (t && t.closest && t.closest('.mu-btn-case')) {
-                    global.setTimeout(actualizar, 0);
+                    global.setTimeout(function () { actualizar(); actualizarEstadoPasos(); }, 0);
                 }
             });
         }
@@ -1510,11 +1728,83 @@
                 btn.addEventListener('click', function () {
                     if (btn.disabled) { return; }
                     var slug = btn.getAttribute('data-etapa');
-                    if (slug === 'elegir') { elegirYo(); return; }
-                    seleccionarEtapa(slug);
+                    seleccionarPack(slug);
                 });
             })(btns[i]);
         }
+    }
+
+    function moverPasosArriba() {
+        if (!stepsEl) { return; }
+        var nc = byId('mu-nombre-container');
+        if (nc && nc.parentNode) {
+            nc.parentNode.insertBefore(stepsEl, nc);
+        }
+    }
+
+    function moverAccionesPaso1() {
+        var acciones = byId('mu-v2-paso1-acciones');
+        if (!acciones) { return; }
+        var nc = byId('mu-nombre-container');
+        var contenido = nc ? nc.querySelector('.mu-o-section-content') : null;
+        if (contenido) {
+            contenido.appendChild(acciones);
+        }
+    }
+
+    function bindPasos() {
+        if (!global.document) { return; }
+        var btns = global.document.querySelectorAll('.mu-v2-steps [data-paso]');
+        for (var i = 0; i < btns.length; i++) {
+            (function (btn) {
+                btn.addEventListener('click', function () {
+                    if (btn.disabled) { return; }
+                    var n = aEntero(btn.getAttribute('data-paso'), 0);
+                    if (!n) { return; }
+                    if (modoDetalle || global.document.body.classList.contains('mu-v2-detalle')) {
+                        if (n === 3) { return; }
+                        salirDetalleAPaso(n);
+                        return;
+                    }
+                    if (irAPaso(n)) {
+                        try { btn.focus({ preventScroll: true }); }
+                        catch (e) { try { btn.focus(); } catch (e2) {} }
+                    }
+                });
+            })(btns[i]);
+        }
+        if (paso1Next) {
+            paso1Next.addEventListener('click', function () {
+                if (paso1Next.disabled) { return; }
+                irAPaso(2);
+            });
+        }
+        if (paso2Next) {
+            paso2Next.addEventListener('click', function () {
+                if (paso2Next.disabled) { return; }
+                irAPaso(3);
+            });
+        }
+        var input = byId('nombre_personalizado');
+        if (input && !input.__muV2Pasos) {
+            input.__muV2Pasos = true;
+            input.addEventListener('input', function () { actualizarEstadoPasos(); });
+            input.addEventListener('change', function () { actualizarEstadoPasos(); });
+            input.addEventListener('keydown', function (ev) {
+                if (!ev) { return; }
+                if (ev.key === 'Enter' || ev.keyCode === 13) {
+                    ev.preventDefault();
+                    if (paso1Valido(input.value)) { irAPaso(2); }
+                }
+            });
+        }
+    }
+
+    function initPasos() {
+        moverPasosArriba();
+        bindPasos();
+        moverAccionesPaso1();
+        mostrarPaso();
     }
 
     function bindVer() {
@@ -1577,10 +1867,15 @@
         totalPriceEl = byId('mu-v2-total-price');
         ahorroEl = byId('mu-v2-ahorro');
         verBtn = byId('mu-v2-ver');
+        stepsEl = byId('mu-v2-steps');
+        paso1Next = byId('mu-v2-paso1-next');
+        paso2Next = byId('mu-v2-paso2-next');
+        packDetalleEl = byId('mu-v2-pack-detalle');
 
         bindEtapas();
         bindVer();
         initPreview();
+        initPasos();
         patchSubmit();
         wrapToggleBuilder();
         bindVariationEvents();
@@ -1599,6 +1894,8 @@
         init: init,
         puro: puro,
         seleccionarEtapa: seleccionarEtapa,
+        seleccionarPack: seleccionarPack,
+        irAPaso: irAPaso,
         aplicar: aplicar,
         refrescarTotal: refrescarTotal
     };

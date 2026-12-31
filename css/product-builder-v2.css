@@ -8,12 +8,30 @@
 .mu-v2 { display: none; }
 body.mu-v2-ready .mu-v2 { display: block; }
 
+.mu-v2-steps { display: none; }
+body.mu-v2-ready .mu-v2-steps,
+body.mu-v2-detalle .mu-v2-steps { display: flex; }
+
 .mu-v2-preview-wrap { display: none; }
 body.mu-v2-ready .mu-v2-preview-wrap { display: block; }
 
 /* Oculta los contenedores v1 solo cuando la v2 está inicializada. */
 body.mu-v2-ready #mu-builder-container,
 body.mu-v2-ready #mu-total-wrapper { display: none !important; }
+
+body.mu-v2-ready #mu-nombre-container { display: none; }
+body.mu-v2-ready.mu-v2-paso-1 #mu-nombre-container { display: block; }
+body.mu-v2-detalle #mu-nombre-container { display: none !important; }
+
+body.mu-v2-ready #mu-v2-paso-1,
+body.mu-v2-ready #mu-v2-paso-2,
+body.mu-v2-ready #mu-v2-body { display: none; }
+body.mu-v2-ready.mu-v2-paso-1 #mu-v2-paso-1,
+body.mu-v2-ready.mu-v2-paso-2 #mu-v2-paso-2,
+body.mu-v2-ready.mu-v2-paso-3 #mu-v2-body { display: block; }
+
+body.mu-v2-ready.mu-v2-paso-1 .single_add_to_cart_button,
+body.mu-v2-ready.mu-v2-paso-2 .single_add_to_cart_button { display: none !important; }
 
 .mu-v2 [hidden],
 body.mu-v2-detalle .mu-v2-volver-wrap [hidden] { display: none !important; }
@@ -23,6 +41,7 @@ body.mu-v2-detalle .mu-v2-volver-wrap [hidden] { display: none !important; }
    ========================================================================== */
 
 .mu-v2,
+.mu-v2-steps,
 body.mu-v2-ready #mu-nombre-container,
 body.mu-v2-detalle .mu-v2-volver-wrap {
     --v2-accent: var(--primario, #2B9FCF);
@@ -50,9 +69,14 @@ body.mu-v2-detalle .mu-v2-volver-wrap {
 
 .mu-v2 *,
 .mu-v2 *::before,
-.mu-v2 *::after { box-sizing: border-box; }
+.mu-v2 *::after,
+.mu-v2-steps,
+.mu-v2-steps *,
+.mu-v2-steps *::before,
+.mu-v2-steps *::after { box-sizing: border-box; }
 
 .mu-v2 :focus-visible,
+.mu-v2-steps :focus-visible,
 body.mu-v2-ready #mu-nombre-container :focus-visible,
 body.mu-v2-detalle .mu-v2-volver-wrap :focus-visible {
     outline: 3px solid var(--v2-accent, #2B9FCF);
@@ -62,7 +86,88 @@ body.mu-v2-detalle .mu-v2-volver-wrap :focus-visible {
 .mu-v2 button,
 .mu-v2 input,
 .mu-v2 textarea,
-.mu-v2 summary { font-family: inherit; font-size: 16px; }
+.mu-v2 summary,
+.mu-v2-steps button { font-family: inherit; font-size: 16px; }
+
+/* ==========================================================================
+   2b. STEPPER DE PASOS (vive fuera de .mu-v2)
+   ========================================================================== */
+
+.mu-v2-steps {
+    align-items: center;
+    justify-content: flex-start;
+    flex-wrap: wrap;
+    gap: 8px;
+    width: 100%;
+    max-width: 100%;
+    margin: 0 0 var(--mu-space-md, 20px);
+}
+
+.mu-v2-step-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0;
+    border: 0;
+    border-radius: 999px;
+    background: transparent;
+    color: var(--v2-ink);
+    cursor: pointer;
+}
+
+.mu-v2-step-num {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    border: 2px solid var(--v2-line);
+    border-radius: 999px;
+    background: #fff;
+    color: var(--v2-ink);
+    font-size: 16px;
+    font-weight: 700;
+    line-height: 1;
+}
+
+.mu-v2-step-pill {
+    display: none;
+    align-items: center;
+    justify-content: center;
+    min-height: 40px;
+    padding: 8px 16px;
+    border-radius: 999px;
+    background: var(--v2-accent);
+    color: #fff;
+    font-size: 16px;
+    font-weight: 700;
+    line-height: 1.2;
+    white-space: nowrap;
+}
+
+.mu-v2-step-btn.is-active .mu-v2-step-num { display: none; }
+.mu-v2-step-btn.is-active .mu-v2-step-pill { display: inline-flex; }
+
+.mu-v2-step-btn.is-done .mu-v2-step-num {
+    border-color: var(--v2-accent);
+    background: var(--v2-accent-soft);
+    color: var(--v2-accent);
+}
+
+.mu-v2-step-btn:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+}
+
+.mu-v2-step-connector {
+    display: inline-block;
+    width: 16px;
+    height: 2px;
+    flex: 0 0 auto;
+    background: var(--v2-line);
+}
 
 .mu-v2-visually-hidden {
     position: absolute;
@@ -239,16 +344,6 @@ body.mu-v2-ready #mu-nombre-container .mu-error-msg {
     color: #9aa3ad;
 }
 
-.mu-v2-nota {
-    margin: 0 0 12px;
-    font-size: 16px;
-    color: var(--v2-muted);
-}
-
-.mu-v2-preview-wrap .mu-v2-nota {
-    margin: 0;
-}
-
 .mu-v2-aviso {
     margin: 0 0 12px;
     padding: 10px 14px;
@@ -363,6 +458,30 @@ body.mu-v2-ready #mu-nombre-container .mu-error-msg {
 .mu-v2-etapa--elegir:hover:not(:disabled) {
     background: var(--v2-accent-soft);
 }
+
+.mu-v2-pack-detalle {
+    margin: 12px 0 16px;
+    padding: 12px 14px;
+    border: 2px solid var(--v2-line);
+    border-radius: var(--v2-radius-sm);
+    background: #f7fbfd;
+}
+
+.mu-v2-pack-detalle p {
+    margin: 0;
+    font-size: 16px;
+    line-height: 1.45;
+}
+
+.mu-v2-pack-detalle p + p { margin-top: 6px; }
+
+.mu-v2-pack-copy {
+    font-weight: 700;
+    color: var(--v2-ink);
+}
+
+.mu-v2-pack-sugerencia,
+.mu-v2-pack-detalle-vacio { color: var(--v2-muted); }
 
 /* ==========================================================================
    5. CHECKLIST DEL KIT (PASO 3)
@@ -777,6 +896,35 @@ body.mu-v2-ready #mu-nombre-container .mu-error-msg {
     margin-top: 16px;
 }
 
+.mu-v2 .mu-v2-btn-pri,
+body.mu-v2-ready #mu-nombre-container .mu-v2-btn-pri {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    padding: 10px 18px;
+    border: 2px solid var(--v2-accent, #2B9FCF);
+    border-radius: var(--v2-radius-sm);
+    background: var(--v2-accent, #2B9FCF);
+    color: #fff;
+    font-size: 16px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: background 0.2s ease, border-color 0.2s ease;
+}
+
+.mu-v2 .mu-v2-btn-pri:hover:not(:disabled),
+body.mu-v2-ready #mu-nombre-container .mu-v2-btn-pri:hover:not(:disabled) {
+    background: #237fa9;
+    border-color: #237fa9;
+}
+
+.mu-v2 .mu-v2-btn-pri:disabled,
+body.mu-v2-ready #mu-nombre-container .mu-v2-btn-pri:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+}
+
 .mu-v2 .mu-v2-btn-sec,
 body.mu-v2-detalle .mu-v2-btn-volver,
 body.mu-v2-detalle .mu-v2-btn-reset {
@@ -880,13 +1028,17 @@ body.mu-v2-detalle .mu-v2-volver-wrap .mu-v2-btn-reset { margin-top: 4px; }
     }
 
     .mu-v2 .mu-v2-acciones .mu-v2-btn-sec { width: 100%; }
+    .mu-v2 .mu-v2-acciones .mu-v2-btn-pri,
+    body.mu-v2-ready #mu-nombre-container .mu-v2-acciones .mu-v2-btn-pri { width: 100%; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-    .mu-v2-etapa,
+    .mu-v2-step-btn,
+.mu-v2-etapa,
     .mu-v2-step,
     .mu-v2-options-summary::after,
     .mu-v2 .mu-v2-btn-sec,
+    .mu-v2 .mu-v2-btn-pri,
     body.mu-v2-ready #mu-nombre-container .mu-btn-case,
     body.mu-v2-detalle .mu-v2-btn-volver,
     body.mu-v2-detalle .mu-v2-btn-reset { transition: none; }

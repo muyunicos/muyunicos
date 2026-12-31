@@ -33,18 +33,21 @@ if ( ! function_exists( 'mu_etiquetas_v2_get_config' ) ) {
             'textos' => [
                 'preview_eyebrow'                  => 'Vista previa',
                 'preview_placeholder'              => 'Tu nombre',
-                'preview_nota'                     => 'Se imprime igual en todas las etiquetas de este kit. ¿Es para otro hijo? Sumá otro kit.',
-                'paso1_titulo'                     => 'Paso 1 · Escribí el nombre',
+                'paso_1'                           => 'PASO 1',
+                'paso_2'                           => 'PASO 2',
+                'paso_3'                           => 'PASO 3',
+                'siguiente'                        => 'Siguiente',
+                'paso1_titulo'                     => 'Escribí el nombre',
                 'paso1_label'                      => 'Nombre y apellido',
                 'paso1_ayuda'                      => 'Se imprime tal cual lo escribís, con acentos y mayúsculas.',
-                'paso2_titulo'                     => 'Paso 2 · Elegí el nivel',
-                'paso3_titulo'                     => 'Paso 3 · Revisá tu kit',
+                'paso2_titulo'                     => 'Elegí el pack',
+                'paso3_titulo'                     => 'Revisá tu kit',
                 'paso3_ayuda'                      => 'Todo lo marcado va en tu kit. Destildá lo que no quieras.',
                 'sin_variacion'                    => 'Primero elegí el formato Impresas.',
-                'sin_etapa'                        => 'Elegí un nivel para armar tu kit.',
+                'sin_etapa'                        => 'Elegí un pack para ver el detalle.',
                 'sin_lineas'                       => 'Elegí al menos una etiqueta para armar tu kit.',
                 'mas_opciones'                     => '¿Sumamos más etiquetas?',
-                'elegir_label'                     => 'A medida',
+                'elegir_label'                     => 'Pack a medida',
                 'elegir_copy'                      => 'Elegís cada etiqueta a mano.',
                 'corte_label'                      => 'Cortadas y listas para pegar',
                 'corte_ayuda'                      => 'Destildá si las querés cortar vos.',
@@ -216,7 +219,7 @@ if ( ! function_exists( 'mu_etiquetas_v2_get_config' ) ) {
                     ],
                 ],
                 'elegir' => [
-                    'label'      => 'A medida',
+                    'label'      => 'Pack a medida',
                     'card_copy'  => 'Elegís cada etiqueta a mano.',
                     'sugerencia' => '',
                     'lineas'     => [],
@@ -482,41 +485,65 @@ if ( ! function_exists( 'mu_etiquetas_v2_render_panel' ) ) {
         $etapas = isset( $config['etapas'] ) ? $config['etapas'] : [];
         ?>
         <div id="mu-v2-panel" class="mu-v2" data-mu-v2>
+            <div class="mu-v2-steps" id="mu-v2-steps" role="navigation" aria-label="Pasos">
+                <?php foreach ( [ 1, 2, 3 ] as $n ) : ?>
+                    <?php if ( $n > 1 ) : ?>
+                        <span class="mu-v2-step-connector" aria-hidden="true"></span>
+                    <?php endif; ?>
+                    <button type="button" class="mu-v2-step-btn" data-paso="<?php echo esc_attr( $n ); ?>"<?php if ( 1 === $n ) : ?> aria-current="step"<?php endif; ?>>
+                        <span class="mu-v2-step-num"><?php echo esc_html( $n ); ?></span>
+                        <span class="mu-v2-step-pill"><?php echo esc_html( $textos[ 'paso_' . $n ] ?? ( 'PASO ' . $n ) ); ?></span>
+                    </button>
+                <?php endforeach; ?>
+            </div>
+
             <div class="mu-v2-preview-wrap">
                 <div class="mu-v2-preview" data-mu-v2-preview>
                     <span class="mu-v2-preview-eyebrow"><?php echo esc_html( $textos['preview_eyebrow'] ?? 'Vista previa' ); ?></span>
                     <span class="mu-v2-preview-name" data-mu-v2-preview-name><?php echo esc_html( $textos['preview_placeholder'] ?? 'Tu nombre' ); ?></span>
                 </div>
-                <p class="mu-v2-nota"><?php echo esc_html( $textos['preview_nota'] ?? '' ); ?></p>
             </div>
 
-            <div class="mu-v2-aviso" id="mu-v2-aviso" role="status" hidden></div>
-
-            <fieldset class="mu-v2-etapas-field">
-                <legend class="mu-v2-visually-hidden">Nivel</legend>
-                <h3 class="mu-v2-step-title"><?php echo esc_html( $textos['paso2_titulo'] ?? 'Paso 2 · Elegí el nivel' ); ?></h3>
-                <div class="mu-v2-etapas" id="mu-v2-etapas">
-                    <?php foreach ( $etapas as $slug => $etapa ) : ?>
-                        <?php if ( 'elegir' === $slug ) { continue; } ?>
-                        <button type="button" class="mu-v2-etapa" data-etapa="<?php echo esc_attr( $slug ); ?>" aria-pressed="false">
-                            <span class="mu-v2-etapa-titulo"><?php echo esc_html( $etapa['label'] ?? $slug ); ?></span>
-                            <span class="mu-v2-etapa-copy"><?php echo esc_html( $etapa['card_copy'] ?? '' ); ?></span>
-                        </button>
-                    <?php endforeach; ?>
+            <div class="mu-v2-paso mu-v2-paso-1" id="mu-v2-paso-1">
+                <div class="mu-v2-acciones mu-v2-paso1-acciones" id="mu-v2-paso1-acciones">
+                    <button type="button" class="mu-v2-btn-pri" id="mu-v2-paso1-next"><?php echo esc_html( $textos['siguiente'] ?? 'Siguiente' ); ?></button>
                 </div>
-                <?php
-                $elegir = isset( $etapas['elegir'] ) ? $etapas['elegir'] : [];
-                $elegir_label = isset( $elegir['label'] ) ? $elegir['label'] : ( $textos['elegir_label'] ?? 'A medida' );
-                $elegir_copy = isset( $elegir['card_copy'] ) ? $elegir['card_copy'] : ( $textos['elegir_copy'] ?? '' );
-                ?>
-                <button type="button" class="mu-v2-etapa mu-v2-etapa--elegir" data-etapa="elegir" aria-pressed="false">
-                    <span class="mu-v2-etapa-titulo"><?php echo esc_html( $elegir_label ); ?></span>
-                    <span class="mu-v2-etapa-copy"><?php echo esc_html( $elegir_copy ); ?></span>
-                </button>
-            </fieldset>
+            </div>
+
+            <div class="mu-v2-paso mu-v2-paso-2" id="mu-v2-paso-2">
+                <div class="mu-v2-aviso" id="mu-v2-aviso" role="status" hidden></div>
+                <fieldset class="mu-v2-etapas-field">
+                    <legend class="mu-v2-visually-hidden">Nivel</legend>
+                    <h3 class="mu-v2-step-title"><?php echo esc_html( $textos['paso2_titulo'] ?? 'Elegí el pack' ); ?></h3>
+                    <div class="mu-v2-etapas" id="mu-v2-etapas">
+                        <?php foreach ( $etapas as $slug => $etapa ) : ?>
+                            <?php if ( 'elegir' === $slug ) { continue; } ?>
+                            <button type="button" class="mu-v2-etapa" data-etapa="<?php echo esc_attr( $slug ); ?>" aria-pressed="false">
+                                <span class="mu-v2-etapa-titulo"><?php echo esc_html( $etapa['label'] ?? $slug ); ?></span>
+                            </button>
+                        <?php endforeach; ?>
+                    </div>
+                    <?php
+                    $elegir = isset( $etapas['elegir'] ) ? $etapas['elegir'] : [];
+                    $elegir_label = isset( $elegir['label'] ) ? $elegir['label'] : ( $textos['elegir_label'] ?? 'Pack a medida' );
+                    $elegir_copy = isset( $elegir['card_copy'] ) ? $elegir['card_copy'] : ( $textos['elegir_copy'] ?? '' );
+                    ?>
+                    <button type="button" class="mu-v2-etapa mu-v2-etapa--elegir" data-etapa="elegir" aria-pressed="false">
+                        <span class="mu-v2-etapa-titulo"><?php echo esc_html( $elegir_label ); ?></span>
+                    </button>
+                </fieldset>
+
+                <div class="mu-v2-pack-detalle" id="mu-v2-pack-detalle" aria-live="polite">
+                    <p class="mu-v2-pack-detalle-vacio"><?php echo esc_html( $textos['sin_etapa'] ?? 'Elegí un pack para ver el detalle.' ); ?></p>
+                </div>
+
+                <div class="mu-v2-acciones">
+                    <button type="button" class="mu-v2-btn-pri" id="mu-v2-paso2-next"><?php echo esc_html( $textos['siguiente'] ?? 'Siguiente' ); ?></button>
+                </div>
+            </div>
 
             <div class="mu-v2-body" id="mu-v2-body" hidden>
-                <h3 class="mu-v2-step-title"><?php echo esc_html( $textos['paso3_titulo'] ?? 'Paso 3 · Revisá tu kit' ); ?></h3>
+                <h3 class="mu-v2-step-title"><?php echo esc_html( $textos['paso3_titulo'] ?? 'Revisá tu kit' ); ?></h3>
                 <p class="mu-v2-step-help"><?php echo esc_html( $textos['paso3_ayuda'] ?? '' ); ?></p>
                 <div class="mu-v2-checks" id="mu-v2-checks"></div>
                 <div class="mu-v2-mas" id="mu-v2-mas" hidden></div>

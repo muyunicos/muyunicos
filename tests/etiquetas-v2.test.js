@@ -69,18 +69,21 @@ const V2_CONFIG = {
     textos: {
         preview_eyebrow: 'Vista previa',
         preview_placeholder: 'Tu nombre',
-        preview_nota: 'Se imprime igual en todas las etiquetas de este kit. ¿Es para otro hijo? Sumá otro kit.',
-        paso1_titulo: 'Paso 1 · Escribí el nombre',
+        paso_1: 'PASO 1',
+        paso_2: 'PASO 2',
+        paso_3: 'PASO 3',
+        siguiente: 'Siguiente',
+        paso1_titulo: 'Escribí el nombre',
         paso1_label: 'Nombre y apellido',
         paso1_ayuda: 'Se imprime tal cual lo escribís, con acentos y mayúsculas.',
-        paso2_titulo: 'Paso 2 · Elegí el nivel',
-        paso3_titulo: 'Paso 3 · Revisá tu kit',
+        paso2_titulo: 'Elegí el pack',
+        paso3_titulo: 'Revisá tu kit',
         paso3_ayuda: 'Todo lo marcado va en tu kit. Destildá lo que no quieras.',
         sin_variacion: 'Primero elegí el formato Impresas.',
-        sin_etapa: 'Elegí un nivel para armar tu kit.',
+        sin_etapa: 'Elegí un pack para ver el detalle.',
         sin_lineas: 'Elegí al menos una etiqueta para armar tu kit.',
         mas_opciones: '¿Sumamos más etiquetas?',
-        elegir_label: 'A medida',
+        elegir_label: 'Pack a medida',
         elegir_copy: 'Elegís cada etiqueta a mano.',
         corte_label: 'Cortadas y listas para pegar',
         corte_ayuda: 'Destildá si las querés cortar vos.',
@@ -146,7 +149,7 @@ const V2_CONFIG = {
                 ropa_premium: { titulo: 'Ropa clara y oscura', material: null, activa: false, qty: 0, min: 1, hint: [0, 10] }
             }
         },
-        elegir: { label: 'A medida', card_copy: 'Elegís cada etiqueta a mano.', sugerencia: '', lineas: {} }
+        elegir: { label: 'Pack a medida', card_copy: 'Elegís cada etiqueta a mano.', sugerencia: '', lineas: {} }
     },
     lineas: {
         cuadernos: {
@@ -235,9 +238,49 @@ check('expone init', typeof api.init === 'function');
 ['unidadesVisibles', 'resumenCantidad', 'textoHint', 'sufijoPrecioExtra',
     'claveResumenOpciones', 'textoUso', 'ahorroLinea', 'previewNombre',
     'escaparHtml', 'patchSubmitJson', 'presetEtapaAEstado', 'snapshotDesdeLineas',
-    'calcularTotales', 'mapearEstadoMu', 'necesitaResetV1'].forEach((fn) => {
+    'calcularTotales', 'mapearEstadoMu', 'necesitaResetV1',
+    'paso1Valido', 'paso2Valido', 'paso3Valido'].forEach((fn) => {
     check('expone puro.' + fn, typeof puro[fn] === 'function');
 });
+
+/* ==================== 1b. Validación y desbloqueo de pasos ==================== */
+console.log('== Pasos ==');
+const envSimple = { aplicable: true, impresas: true, digital: false, sinVariacion: false, simple: true };
+const envSinVar = { aplicable: true, impresas: true, digital: false, sinVariacion: true, simple: false };
+const envDigital = { aplicable: true, impresas: false, digital: true, sinVariacion: false, simple: false };
+
+check('paso1Valido exige al menos 2 caracteres sin contar espacios',
+    puro.paso1Valido(' Ana ') === true
+    && puro.paso1Valido('A') === false
+    && puro.paso1Valido('   ') === false
+    && puro.paso1Valido('') === false
+    && puro.paso1Valido(null) === false);
+check('paso2Valido exige pack y formato Impresas válido',
+    puro.paso2Valido('jardin', envSimple) === true
+    && puro.paso2Valido('elegir', envSimple) === true
+    && puro.paso2Valido(null, envSimple) === false
+    && puro.paso2Valido('jardin', envSinVar) === false
+    && puro.paso2Valido('jardin', envDigital) === false
+    && puro.paso2Valido('jardin', { aplicable: true, impresas: false, digital: false, sinVariacion: false }) === false
+    && puro.paso2Valido('jardin', { aplicable: false }) === false);
+const lineasMixtas = {
+    a: { activa: true, qty: 1 },
+    b: { activa: false, qty: 0 },
+    c: { activa: true, qty: 0 }
+};
+check('paso3Valido exige pack con línea activa y cantidad > 0',
+    puro.paso3Valido('jardin', { cuadernos: { activa: true, qty: 1 } }) === true
+    && puro.paso3Valido('jardin', lineasMixtas) === true
+    && puro.paso3Valido('jardin', { cuadernos: { activa: false, qty: 0 } }) === false
+    && puro.paso3Valido('jardin', { cuadernos: { activa: true, qty: 0 } }) === false
+    && puro.paso3Valido(null, { cuadernos: { activa: true, qty: 1 } }) === false
+    && puro.paso3Valido('elegir', {}) === true);
+check('desbloqueo secuencial: 2 con Paso 1 y 3 con Paso 1 + pack válido',
+    puro.paso1Valido('Ana') === true
+    && puro.paso2Valido(null, envSimple) === false
+    && puro.paso2Valido('primaria', envSimple) === true
+    && !(puro.paso1Valido('') && puro.paso2Valido('primaria', envSimple))
+    && (puro.paso1Valido('Ana') && puro.paso2Valido('primaria', envSimple)) === true);
 
 /* ==================== 2. Snapshot por línea ==================== */
 console.log('== Snapshot por línea ==');
@@ -653,6 +696,41 @@ check('JS: initNombreV2 actualiza paso 1, aria-label y mueve preview',
     /function initNombreV2/.test(jsSinCom) && /mu-o-section-header/.test(jsSinCom)
     && /aria-label/.test(jsSinCom)
     && /mu-v2-preview-wrap/.test(jsSinCom) && /appendChild\(wrap\)/.test(jsSinCom));
+check('JS: estado con paso y clases de body por paso',
+    /var state = \{ paso: 1,/.test(jsSinCom)
+    && /classList\.add\('mu-v2-paso-' \+ p\)/.test(jsSinCom)
+    && /'mu-v2-paso-1'/.test(jsSinCom) && /'mu-v2-paso-2'/.test(jsSinCom)
+    && /'mu-v2-paso-3'/.test(jsSinCom));
+check('JS: initPasos mueve stepper, acciones de Paso 1 y valida en vivo',
+    /function initPasos\(\)/.test(jsSinCom)
+    && /insertBefore\(stepsEl, nc\)/.test(jsSinCom)
+    && /function moverAccionesPaso1/.test(jsSinCom)
+    && /input\.addEventListener\('input'/.test(jsSinCom)
+    && /ev\.key === 'Enter'/.test(jsSinCom));
+check('JS: stepper con aria-current, disabled e is-done/is-active',
+    /aria-current/.test(jsSinCom) && /'step'/.test(jsSinCom)
+    && /classList\.toggle\('is-active'/.test(jsSinCom)
+    && /classList\.toggle\('is-done'/.test(jsSinCom)
+    && /paso1Valido\(nombreActual\(\)\)/.test(jsSinCom)
+    && /paso2Valido\(state\.etapa, env\)/.test(jsSinCom));
+check('JS: validadores puros paso1/2/3 y detalle sale por stepper',
+    /function paso1Valido/.test(jsSinCom) && /function paso2Valido/.test(jsSinCom)
+    && /function paso3Valido/.test(jsSinCom)
+    && /function salirDetalleAPaso/.test(jsSinCom)
+    && /mapearEstadoMu\(global\.MU && global\.MU\.state, cfg, state\.etapa\)/.test(jsSinCom));
+check('JS: Pack a medida se selecciona habilitado y recién avanza con Siguiente',
+    /function seleccionarPack/.test(jsSinCom)
+    && /seleccionarPack\(slug\)/.test(jsSinCom)
+    && /state\.etapa = 'elegir'/.test(jsSinCom)
+    && /function actualizarPackDetalle/.test(jsSinCom));
+check('JS: sin botón redundante Volver al paso a paso ni mostrarVolver',
+    !/mostrarVolver/.test(jsSinCom) && !/Volver al paso a paso/.test(jsSinCom)
+    && /Empezar de nuevo/.test(jsSinCom));
+check('JS: detalle conserva stepper visible en Paso 3 y oculta panel',
+    /body\.classList\.remove\('mu-v2-ready'\)[\s\S]{0,160}body\.classList\.add\('mu-v2-detalle'\)[\s\S]{0,160}clasesPaso\(3\)/.test(jsSinCom));
+check('JS: scroll preservado y foco sin scroll en navegación',
+    /btn\.focus\(\{ preventScroll: true \}\)/.test(jsSinCom)
+    && /function renderTodo\(\)/.test(jsSinCom));
 check('JS: preview se busca en todo el documento',
     /global\.document\.querySelector\('\[data-mu-v2-preview-name\]'\)/.test(jsSinCom));
 check('JS: hint usa unidades de la línea para planchas',
@@ -660,6 +738,11 @@ check('JS: hint usa unidades de la línea para planchas',
     && /textoHint\(presetLine, def\)/.test(jsSinCom) && /por plancha/.test(jsSinCom));
 check('JS: copy v2 sin 2x1.5, /u ni badge fijo',
     !/2x1\.5/.test(jsSinCom) && !/\/u'/.test(jsSinCom) && !/ fijo'/.test(jsSinCom));
+check('JS: foco de materias sin scroll automatico (preventScroll)',
+    /ta\.focus\(\{ preventScroll: true \}\)/.test(jsSinCom)
+    && !/ta\.focus\(\)/.test(jsSinCom));
+check('JS: renderTodo preserva el scroll de la ventana',
+    /function renderTodo\(\)[\s\S]*?global\.scrollY[\s\S]*?pintarTodo\(\)[\s\S]*?global\.scrollTo\(scrollX, scrollY\)/.test(jsSinCom));
 check('PHP: copy v2 sin 2x1.5, /u, opt. ni Elegir yo',
     !/2x1\.5/.test(phpSinCom) && !/\/u'/.test(phpSinCom)
     && !/materias opt\./.test(phpSinCom) && !/Elegir yo/.test(phpSinCom));
@@ -667,12 +750,33 @@ check('PHP: render pasos 2/3 con títulos y ayuda',
     /mu-v2-step-title/.test(phpSinCom) && /mu-v2-step-help/.test(phpSinCom)
     && /paso2_titulo/.test(phpSinCom) && /paso3_titulo/.test(phpSinCom)
     && /paso3_ayuda/.test(phpSinCom));
-check('PHP: preview envuelto en .mu-v2-preview-wrap',
-    /mu-v2-preview-wrap/.test(phpSinCom) && /data-mu-v2-preview/.test(phpSinCom)
-    && /mu-v2-nota/.test(phpSinCom));
-check('PHP: etapas con 3 niveles y A medida separado',
+check('PHP: preview envuelto en .mu-v2-preview-wrap sin nota',
+    /mu-v2-preview-wrap/.test(phpSinCom) && /data-mu-v2-preview/.test(phpSinCom));
+check('PHP/JS/CSS sin preview_nota ni .mu-v2-nota',
+    !/preview_nota/.test(phpSinCom) && !/mu-v2-nota/.test(phpSinCom)
+    && !/preview_nota/.test(jsSinCom) && !/mu-v2-nota/.test(jsSinCom)
+    && !/mu-v2-nota/.test(cssSinCom));
+check('PHP: stepper con 3 botones data-paso, círculo y píldora',
+    /mu-v2-steps/.test(phpSinCom)
+    && /data-paso=/.test(phpSinCom)
+    && /mu-v2-step-num/.test(phpSinCom)
+    && /mu-v2-step-pill/.test(phpSinCom)
+    && /paso_1/.test(phpSinCom) && /paso_2/.test(phpSinCom) && /paso_3/.test(phpSinCom)
+    && /aria-current="step"/.test(php));
+check('PHP: wrappers de pasos 1/2/3 y botones Siguiente',
+    /id="mu-v2-paso-1"/.test(php) && /id="mu-v2-paso-2"/.test(php)
+    && /id="mu-v2-body"/.test(php)
+    && /id="mu-v2-paso1-next"/.test(php) && /id="mu-v2-paso2-next"/.test(php)
+    && /mu-v2-paso1-acciones/.test(php));
+check('PHP: paso 2 con fieldset, cards solo título y detalle de pack',
+    /class="mu-v2-paso mu-v2-paso-2"/.test(php)
+    && /id="mu-v2-pack-detalle"/.test(php)
+    && !/mu-v2-etapa-copy/.test(php));
+check('PHP: etapas con 3 niveles y A medida separado como Pack a medida',
     /mu-v2-etapa--elegir/.test(phpSinCom) && /data-etapa="elegir"/.test(phpSinCom)
-    && /'elegir' === \$slug/.test(phpSinCom));
+    && /'elegir' === \$slug/.test(phpSinCom)
+    && /'elegir_label'\s*=>\s*'Pack a medida'/.test(phpSinCom)
+    && /'label'\s*=>\s*'Pack a medida'/.test(phpSinCom));
 check('PHP: cache-bust de assets v2 con filemtime y fallback',
     /filemtime\( \$js_path \)/.test(phpSinCom) && /filemtime\( \$css_path \)/.test(phpSinCom)
     && /MU_CORE_VERSION/.test(phpSinCom));
@@ -756,6 +860,34 @@ check('CSS: detalles con chevron y cuerpo claro',
     /\.mu-v2-options-summary::after/.test(cssSinCom) && /content: '▾'/.test(cssSinCom)
     && /\.mu-v2-options-body[\s\S]*?background: #f7fbfd/.test(cssSinCom));
 check('CSS: disabled con opacidad 0.4', /\.mu-v2-btn-sec:disabled[\s\S]*?opacity: 0\.4/.test(cssSinCom));
+check('CSS: stepper oculto por defecto y visible en ready/detalle',
+    /\.mu-v2-steps \{ display: none; \}/.test(cssSinCom)
+    && /body\.mu-v2-ready \.mu-v2-steps,\s*\nbody\.mu-v2-detalle \.mu-v2-steps \{ display: flex; \}/.test(cssSinCom));
+check('CSS: stepper con círculo, píldora activa, done y bloqueado',
+    /\.mu-v2-step-num[\s\S]*?width: 40px;[\s\S]*?height: 40px;[\s\S]*?border: 2px solid/.test(cssSinCom)
+    && /\.mu-v2-step-btn\.is-active \.mu-v2-step-num \{ display: none; \}/.test(cssSinCom)
+    && /\.mu-v2-step-btn\.is-active \.mu-v2-step-pill \{ display: inline-flex; \}/.test(cssSinCom)
+    && /\.mu-v2-step-btn\.is-done \.mu-v2-step-num/.test(cssSinCom)
+    && /\.mu-v2-step-btn:disabled/.test(cssSinCom)
+    && /\.mu-v2-step-connector/.test(cssSinCom));
+check('CSS: visibilidad controlada por paso y nombre oculto en 2/3',
+    /body\.mu-v2-ready\.mu-v2-paso-1 #mu-v2-paso-1/.test(cssSinCom)
+    && /body\.mu-v2-ready\.mu-v2-paso-2 #mu-v2-paso-2/.test(cssSinCom)
+    && /body\.mu-v2-ready\.mu-v2-paso-3 #mu-v2-body/.test(cssSinCom)
+    && /body\.mu-v2-ready\.mu-v2-paso-1 #mu-nombre-container \{ display: block; \}/.test(cssSinCom)
+    && /body\.mu-v2-detalle #mu-nombre-container \{ display: none !important; \}/.test(cssSinCom));
+check('CSS: CTA oculta en pasos 1/2 y visible en Paso 3/detalle',
+    /body\.mu-v2-ready\.mu-v2-paso-1 \.single_add_to_cart_button/.test(cssSinCom)
+    && /body\.mu-v2-ready\.mu-v2-paso-2 \.single_add_to_cart_button/.test(cssSinCom));
+check('CSS: bloque de detalle de pack y botón primario >=44px',
+    /\.mu-v2-pack-detalle/.test(cssSinCom)
+    && /\.mu-v2-pack-copy/.test(cssSinCom)
+    && /\.mu-v2-btn-pri/.test(cssSinCom)
+    && /\.mu-v2-btn-pri:disabled[\s\S]*?opacity: 0\.4/.test(cssSinCom));
+check('CSS: tokens y foco incluyen el stepper fuera de .mu-v2',
+    /\.mu-v2-steps,\s*\nbody\.mu-v2-ready #mu-nombre-container/.test(cssSinCom)
+    && /\.mu-v2-steps :focus-visible/.test(cssSinCom)
+    && !/\.mu-v2-nota/.test(cssSinCom));
 
 /* ==================== 10. Config PHP vs fixture ==================== */
 console.log('== Config PHP vs fixture ==');
@@ -834,12 +966,22 @@ if (phpRun.error && phpRun.error.code === 'ENOENT') {
         check('config v2 sin 2x1.5, /u, opt., Elegir yo ni asistente',
             !/2x1\.5/.test(cfgTxt) && !/\/u\b/.test(cfgTxt) && !/opt\./.test(cfgTxt)
             && !/Elegir yo/.test(cfgTxt) && !/asistente/i.test(cfgTxt));
+        check('config v2 sin preview_nota y con títulos sin prefijo de paso',
+            !Object.prototype.hasOwnProperty.call(cfgPhp.textos, 'preview_nota')
+            && cfgPhp.textos.paso1_titulo === 'Escribí el nombre'
+            && cfgPhp.textos.paso2_titulo === 'Elegí el pack'
+            && cfgPhp.textos.paso3_titulo === 'Revisá tu kit'
+            && cfgPhp.textos.sin_etapa === 'Elegí un pack para ver el detalle.');
         check('config v2 incluye claves nuevas de pasos y opciones',
-            ['paso1_titulo', 'paso1_label', 'paso1_ayuda', 'paso2_titulo', 'paso3_titulo',
-                'paso3_ayuda', 'sin_lineas', 'elegir_label', 'elegir_copy', 'materias_placeholder',
-                'sugerir_materias', 'opciones_material_corte', 'opciones_material_corte_materias',
+            ['paso_1', 'paso_2', 'paso_3', 'siguiente', 'paso1_titulo', 'paso1_label',
+                'paso1_ayuda', 'paso2_titulo', 'paso3_titulo', 'paso3_ayuda', 'sin_lineas',
+                'elegir_label', 'elegir_copy', 'materias_placeholder', 'sugerir_materias',
+                'opciones_material_corte', 'opciones_material_corte_materias',
                 'opciones_corte', 'opciones_materias', 'opciones_material']
                 .every((k) => typeof cfgPhp.textos[k] === 'string' && cfgPhp.textos[k].length > 0));
+        check('config v2 elegir label y etapa son Pack a medida',
+            cfgPhp.textos.elegir_label === 'Pack a medida'
+            && cfgPhp.etapas.elegir.label === 'Pack a medida');
     }
 }
 
